@@ -10,9 +10,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/chromedp/cdproto/log"
+	"github.com/chromedp/cdproto/network"
+	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 
 	"github.com/carlosprados/mdlive/internal/run"
@@ -124,3 +128,71 @@ func (p *Page) Eval(js string, out any, timeout time.Duration) error {
 
 // Close closes the tab.
 func (p *Page) Close() { p.cancel() }
+
+// Event is something the page did on its own that a check must see: a
+// console error, an uncaught exception, a request.
+type Event struct {
+	Kind string // "console", "exception", "request"
+	Text string
+}
+
+// Visit opens url in a new tab at width x height and records what the page
+// logs, throws and requests until the tab is closed.
+func (b *Browser) Visit(url string, width, height int64) (*Page, func() []Event, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err := b.start(); err != nil {
+		return nil, nil, err
+	}
+	var mu sync.Mutex
+	var events []Event
+	add := func(kind, text string) {
+		mu.Lock()
+		events = append(events, Event{kind, text})
+		mu.Unlock()
+	}
+	ctx, cancel := chromedp.NewContext(b.ctx, chromedp.WithListener(func(ev any) {
+		switch e := ev.(type) {
+		case *runtime.EventConsoleAPICalled:
+			if e.Type == runtime.ConsoleAPICalledTypeError {
+				var parts []string
+				for _, a := range e.Args {
+					if a.Description != "" {
+						parts = append(parts, a.Description)
+					} else if len(a.Value) > 0 {
+						parts = append(parts, strings.Trim(string(a.Value), `"`))
+					}
+				}
+				add("console", strings.Join(parts, " "))
+			}
+		case *runtime.EventExceptionThrown:
+			d := e.ExceptionDetails
+			text := d.Text
+			if d.Exception != nil && d.Exception.Description != "" {
+				text = d.Exception.Description
+			}
+			add("exception", text)
+		case *log.EventEntryAdded:
+			if e.Entry.Level == log.EntryLevelError {
+				add("console", strings.TrimSpace(e.Entry.Text+" "+e.Entry.URL))
+			}
+		case *network.EventRequestWillBeSent:
+			add("request", e.Request.URL)
+		}
+	}))
+	if err := chromedp.Do(ctx, chromedp.EmulateViewport(width, height), chromedp.Navigate(url)); err != nil {
+		cancel()
+		return nil, nil, err
+	}
+	get := func() []Event {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]Event(nil), events...)
+	}
+	return &Page{ctx: ctx, cancel: cancel}, get, nil
+}
+
+// Resize sets the tab's viewport.
+func (p *Page) Resize(width, height int64) error {
+	return chromedp.Do(p.ctx, chromedp.EmulateViewport(width, height))
+}

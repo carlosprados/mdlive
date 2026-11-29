@@ -35,3 +35,28 @@ vendor:
         cp "$t/$name/package/LICENSE" "$v/licenses/$name.txt"
     done
     (cd "$v" && sha256sum *.js > SHA256SUMS && cat SHA256SUMS)
+
+# Every page in testdata/traps must fail, with the message its first line
+# expects; the fixtures in testdata must build clean.
+traps: build
+    #!/usr/bin/env bash
+    set -uo pipefail
+    fail=0
+    for f in testdata/*.md; do
+        if ! out=$(./mdlive build "$f" --brand none -o /dev/null 2>&1); then
+            echo "FAIL $f did not build:"; echo "$out"; fail=1
+        else
+            echo "ok   $f builds clean"
+        fi
+    done
+    for f in testdata/traps/*.md; do
+        want=$(sed -n '1s/^<!-- expect: \(.*\) -->$/\1/p' "$f")
+        if out=$(./mdlive build "$f" --brand none -o /dev/null 2>&1); then
+            echo "FAIL $f built; it must stop"; fail=1
+        elif ! grep -qF -- "$want" <<<"$out"; then
+            echo "FAIL $f stopped without \"$want\":"; echo "$out"; fail=1
+        else
+            echo "ok   $f stops: $want"
+        fi
+    done
+    exit $fail
