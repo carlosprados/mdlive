@@ -115,10 +115,20 @@ syntax is mdbrand's, so the same source makes the PDF figure:
   `"params": [{"name": "z", "select": "interval", "bind": "scales"}]`; a brush
   that filters another view with `{"name": "brush", "select": "interval"}`
   plus `"transform": [{"filter": {"param": "brush"}}]` in the other.
-- Each chart is drawn again when the reader switches theme.
+- **Every chart answers the pointer**: bars, lines, areas and points show
+  the fields of their `encoding` without a `tooltip`; lines and areas get
+  transparent points so every value is a target. Write `tooltip` to choose
+  the fields or their `format`. A `rect` mark (a heatmap) needs its own
+  `"tooltip": true`: rect is left out because a selection brush is one.
+- **The brand fills what the spec leaves unset**: series colours
+  (`figures.palette`, else primary and link, then hues turned from the
+  primary, each held to 3:1 on the theme's ground and 30° apart), axis and
+  label colours, the body face, 12–13 px labels, a transparent ground. Any
+  `config` or `color` in the spec wins. Each chart is drawn again in the other
+  theme's colours when the reader switches.
 
-Still being built: charts in the brand's colours and in the page's language
-(axes now print `2,000` and `February`), D2 and Mermaid diagrams, searchable
+Still being built: charts in the page's language (axes now print `2,000`
+and `February`), D2 and Mermaid diagrams, searchable
 tables, KPI cards, 3D plots and the automatic browser check. Until a block
 exists, do **not** paste raw HTML or `<script>` into the source to get one:
 it bypasses the brand, the dark theme and the offline guarantee. Say it is not
