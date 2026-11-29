@@ -46,7 +46,14 @@ type Result struct {
 	mpage   *browser.Page
 	lang    string
 	styled  bool
+	// named reads a chart's "data": {"name": …} from the source's data
+	// files; own are the names the spec declares itself, in "datasets".
+	named func(name string) ([]map[string]any, error)
+	own   map[string]bool
 }
+
+// Named reads the rows of a data namespace, as a chart names them.
+type Named func(name string) ([]map[string]any, error)
 
 var (
 	fenceOpenRe = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})\\s*([^\\s`{]*)\\s*\\{?([^\\n]*?)\\}?\\s*$")
@@ -86,9 +93,10 @@ func (b block) String() string {
 }
 
 // Expand replaces every block in body. dir is the source's directory, what a
-// relative path in it means; lang is the page's language.
-func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser) (*Result, error) {
-	r := &Result{lang: lang, Brand: b, Browser: br}
+// relative path in it means; lang is the page's language; named supplies a
+// chart's named data, and may be nil.
+func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser, named Named) (*Result, error) {
+	r := &Result{lang: lang, Brand: b, Browser: br, named: named}
 	defer r.Close()
 	var out bytes.Buffer
 	lines := strings.SplitAfter(string(body), "\n")
@@ -258,6 +266,12 @@ func (r *Result) chart(raw []byte, isYAML bool, dir string, b block) (string, er
 	}
 	if spec == nil {
 		return "", fmt.Errorf("%s: the spec is empty", b)
+	}
+	r.own = map[string]bool{}
+	if ds, ok := spec["datasets"].(map[string]any); ok {
+		for k := range ds {
+			r.own[k] = true
+		}
 	}
 	if err := r.inline(spec, dir, b); err != nil {
 		return "", err

@@ -100,6 +100,14 @@ window.__mdliveCheck = (() => {
         if (marks.length === 0) out.push({ name, why: "drew axes and no marks: its data has no rows the chart can plot" });
       }
     }
+    // A table of three rows or more is made sortable by mdlive's script;
+    // one that is not means the script did not run.
+    for (const t of document.querySelectorAll("main table")) {
+      const rows = t.tBodies[0] ? t.tBodies[0].rows.length : 0;
+      if (t.tHead && rows >= 4 && !t.dataset.mdliveSortable && !t.querySelector("[rowspan], [colspan]")) {
+        out.push({ name: "the table under \"" + heading(t) + "\"", why: "did not become sortable", table: true });
+      }
+    }
     return out;
   }
 

@@ -32,7 +32,10 @@ type contrastFinding struct {
 	Code                    bool
 }
 
-type blockFinding struct{ Name, Why string }
+type blockFinding struct {
+	Name, Why string
+	Table     bool
+}
 
 type overflowFinding struct {
 	Tag, Name, Heading, Sample string
@@ -78,6 +81,10 @@ func Run(br *browser.Browser, pageURL string) ([]string, error) {
 			return nil, err
 		}
 		for _, b := range blocks {
+			if b.Table {
+				add("%s %s (%s theme): this is mdlive's defect, please report it", b.Name, b.Why, theme)
+				continue
+			}
 			add("%s %s (%s theme). Check that its data has rows and that each field it plots is a column of the data", b.Name, b.Why, theme)
 		}
 		var low []contrastFinding

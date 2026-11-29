@@ -31,6 +31,10 @@ var Vega = []string{
 	"vega-embed-7.4.0.min.js",
 }
 
+// Van is VanJS, wrapped as a classic script that sets window.van (it ships
+// only as an ES module): the table component is written in it.
+const Van = "van-1.6.2.js"
+
 // Mermaid draws diagrams at build time, in headless Chrome: it is never
 // written into a page, which gets the SVG.
 const Mermaid = "mermaid-12.3.0.min.js"
