@@ -52,8 +52,8 @@ and is never the default. Ctrl-C stops it.`,
 				if err != nil {
 					return "", nil, err
 				}
-				page, err := quarto.Render(quarto.Options{Doc: d, Brand: b, Mode: quarto.Serve, Work: work, AfterBody: serve.ReloadScript})
-				watch := []string{filepath.Dir(abs(src))}
+				page, refs, err := render(d, b, quarto.Serve, work, serve.ReloadScript)
+				watch := append([]string{filepath.Dir(abs(src))}, refs...)
 				if b.Dir != "" {
 					watch = append(watch, b.Dir)
 				}
