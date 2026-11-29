@@ -13,7 +13,11 @@ mdlive build report.md                    # report.html: one file, works offline
 mdlive serve report.md                    # served here, rebuilt on every save
 mdlive serve report.md --browser vivaldi  # chrome, chromium, vivaldi, firefox, brave, edge
 mdlive doctor                             # what it needs, and how to install it
+mdlive skill install                      # teach an AI agent to drive it
 ```
+
+mdlive is built for AI agents first: `SKILL.md` is embedded in the binary and
+`mdlive skill install` writes it into `~/.claude/skills/mdlive/`.
 
 ## What it does now
 
@@ -44,6 +48,7 @@ Needs [Quarto](https://quarto.org/docs/get-started/) 1.7 or later.
 
 ```sh
 go install github.com/carlosprados/mdlive@latest
+mdlive skill install
 mdlive doctor
 ```
 

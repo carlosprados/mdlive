@@ -9,6 +9,28 @@ check:
     go vet ./...
     go test ./...
 
+# The binary into $PREFIX/bin (default ~/.local/bin), and the agent skill
+# from that same binary, so the two never drift apart.
 install: build
     install -Dm755 mdlive {{prefix}}/bin/mdlive
+    {{prefix}}/bin/mdlive skill install --force
     @echo "installed {{prefix}}/bin/mdlive ({{version}})"
+
+# The owner's machine: ~/Dropbox/Charlie/bin, synced to his other machines.
+# Run after every release, from the tagged commit.
+install-charlie:
+    PREFIX=$HOME/Dropbox/Charlie just install
+
+# Re-fetch the vendored libraries from npm at the versions in
+# internal/assets/assets.go, and rewrite their checksums.
+vendor:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    v=internal/assets/vendor; t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+    for spec in vega@6.4.0:vega vega-lite@6.4.3:vega-lite vega-embed@7.4.0:vega-embed; do
+        pkg=${spec%%:*}; name=${spec##*:}; ver=${pkg##*@}
+        (cd "$t" && npm pack "$pkg" --silent >/dev/null && mkdir "$name" && tar xzf "$name-$ver.tgz" -C "$name")
+        cp "$t/$name/package/build/$name.min.js" "$v/$name-$ver.min.js"
+        cp "$t/$name/package/LICENSE" "$v/licenses/$name.txt"
+    done
+    (cd "$v" && sha256sum *.js > SHA256SUMS && cat SHA256SUMS)
