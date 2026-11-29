@@ -88,7 +88,7 @@ doc.md ─► parse front matter, find blocks ─► render what renders at buil
 The author writes Markdown, not `.qmd`: mdlive owns the Quarto side, so a
 Quarto upgrade or a change of engine does not reach the document.
 
-Libraries (Vega 5, Vega-Lite 5, Vega-Embed 6, Plotly 2, the table component)
+Libraries (Vega 6, Vega-Lite 6, Vega-Embed 7 — the versions mdbrand draws with —, Plotly 2, the table component)
 are vendored into the binary with `//go:embed` at pinned versions, written
 beside the `.qmd` and referenced by relative path: `embed-resources` inlines
 them in `build`, the server serves them in `serve`. No page fetches a CDN.

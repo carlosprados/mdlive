@@ -15,6 +15,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/carlosprados/mdlive/internal/assets"
 	"github.com/carlosprados/mdlive/internal/brand"
 	"github.com/carlosprados/mdlive/internal/doc"
 	"github.com/carlosprados/mdlive/internal/fonts"
@@ -43,6 +44,9 @@ type Options struct {
 	Work  string // an empty directory, owned by the caller
 	// AfterBody is HTML appended to the page, for serve's reload script.
 	AfterBody string
+	// Libraries are vendored scripts the page loads (see package assets),
+	// only those its blocks need: the chart stack alone is 830 KB.
+	Libraries []string
 }
 
 // Render writes the project into o.Work and renders it. It returns the path
@@ -76,7 +80,15 @@ func Render(o Options) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(o.Work, "fonts.html"), []byte("<style>\n"+faces+"</style>\n"), 0o644); err != nil {
+	head := "<style>\n" + faces + "</style>\n"
+	if len(o.Libraries) > 0 {
+		tags, err := assets.Write(o.Work, o.Libraries)
+		if err != nil {
+			return "", err
+		}
+		head += tags
+	}
+	if err := os.WriteFile(filepath.Join(o.Work, "head.html"), []byte(head), 0o644); err != nil {
 		return "", err
 	}
 	qmd, err := page(o)
@@ -106,8 +118,9 @@ func page(o Options) ([]byte, error) {
 		"embed-resources": o.Mode == Send,
 		// Pictures the author links are beside the source, not here.
 		"resource-path": []string{".", filepath.Dir(absPath(o.Doc.Path))},
-		// The faces, once, whatever the theme: see package fonts.
-		"include-in-header": "fonts.html",
+		// The faces, once, whatever the theme (see package fonts), and the
+		// libraries the blocks need.
+		"include-in-header": "head.html",
 	}
 	if o.AfterBody != "" {
 		html["include-after-body"] = "after-body.html"
