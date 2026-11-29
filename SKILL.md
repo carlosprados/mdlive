@@ -45,8 +45,8 @@ mdbrand: {brand: amplia}   # or mdlive: {brand: amplia}; mdlive's wins
 Texto, listas, tablas Markdown, imágenes relativas al fichero, código.
 ```
 
-- `lang` sets the page's language (hyphenation, and number and date formats
-  for the charts that come next). Set it: `es` for Spanish.
+- `lang` sets the page's language (hyphenation; chart number and date formats
+  come next). Set it: `es` for Spanish.
 - Pictures are found beside the source; keep them in the source's folder.
 - The brand: `--brand` > front matter > `~/.config/mdlive/config.yaml`
   (`brand:`), else mdbrand's configuration. Bundles are mdbrand's own, found in
@@ -77,14 +77,52 @@ google-chrome --headless=new --window-size=1100,800 \
 It opens dark. A headless `file://` cannot store the reader's choice, so to
 see the light theme use `serve` and the switch in the page's header.
 
-## Not yet there — do not improvise
+## Charts: Vega-Lite
 
-Interactive charts (Vega-Lite blocks), D2 and Mermaid diagrams, searchable
-tables, KPI cards, 3D plots and the automatic browser check are being built
-(see DESIGN.md). Until a block exists, do **not** paste raw HTML or
-`<script>` into the source to get one: it bypasses the brand, the dark
-theme and the offline guarantee. Say the block is not available yet, or
-build the PDF with mdbrand, which already draws D2 and Vega-Lite.
+Interactive charts (tooltips, zoom, a selection in one view filtering
+another), drawn in the reader's browser from libraries inside the page. The
+syntax is mdbrand's, so the same source makes the PDF figure:
+
+````markdown
+```vegalite caption="Ventas mensuales por región"
+{
+  "data": {"url": "data/ventas.csv"},
+  "mark": {"type": "line", "point": true},
+  "encoding": {
+    "x": {"field": "mes", "type": "temporal", "title": "Mes"},
+    "y": {"field": "importe", "type": "quantitative", "title": "Importe"},
+    "color": {"field": "region", "type": "nominal"},
+    "tooltip": [{"field": "region"}, {"field": "importe"}]
+  },
+  "params": [{"name": "zoom", "select": "interval", "bind": "scales"}]
+}
+```
+
+![Distribución de latencias](charts/latencia.vl.json)
+````
+
+- Fences: `vegalite`, `vega-lite`, `vega`, `vl`; `caption="…"`. Side files:
+  `.vl.json`, `.vl.yaml`, linked as a picture.
+- **Data is inlined at build time.** `data.url` is a local CSV, TSV or JSON,
+  relative to the source (a fence) or to the spec file (a link). Separator
+  `,` `;` or tab is detected; with `;`, `1250,5` reads as a number. A BOM is
+  stripped. These stop the build, naming the chart and its heading: a remote
+  URL (download it into `data/`), a missing file, Latin-1 (save as CSV
+  UTF-8), a row with a different number of fields, a file with no rows.
+- Leave `width` out of a single view: it fills the column. Composed views
+  (`vconcat`, `hconcat`, `facet`, `repeat`, `layer`) need a `width` per child.
+- Interactivity is Vega-Lite's own: `tooltip` in `encoding`; zoom and pan with
+  `"params": [{"name": "z", "select": "interval", "bind": "scales"}]`; a brush
+  that filters another view with `{"name": "brush", "select": "interval"}`
+  plus `"transform": [{"filter": {"param": "brush"}}]` in the other.
+- Each chart is drawn again when the reader switches theme.
+
+Still being built: charts in the brand's colours and in the page's language
+(axes now print `2,000` and `February`), D2 and Mermaid diagrams, searchable
+tables, KPI cards, 3D plots and the automatic browser check. Until a block
+exists, do **not** paste raw HTML or `<script>` into the source to get one:
+it bypasses the brand, the dark theme and the offline guarantee. Say it is not
+available yet, or build the PDF with mdbrand, which already draws D2.
 
 ## Install
 

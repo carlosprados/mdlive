@@ -1,0 +1,722 @@
+[
+ {
+  "dispositivo": "D000",
+  "latencia_ms": 112.3,
+  "paquetes": 5613,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D001",
+  "latencia_ms": 173.1,
+  "paquetes": 5665,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D002",
+  "latencia_ms": 113.1,
+  "paquetes": 5309,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D003",
+  "latencia_ms": 122.8,
+  "paquetes": 5496,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D004",
+  "latencia_ms": 131.8,
+  "paquetes": 5222,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D005",
+  "latencia_ms": 156.1,
+  "paquetes": 5562,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D006",
+  "latencia_ms": 93.0,
+  "paquetes": 3838,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D007",
+  "latencia_ms": 93.3,
+  "paquetes": 4438,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D008",
+  "latencia_ms": 176.8,
+  "paquetes": 5684,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D009",
+  "latencia_ms": 87.3,
+  "paquetes": 5728,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D010",
+  "latencia_ms": 100.2,
+  "paquetes": 7061,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D011",
+  "latencia_ms": 151.1,
+  "paquetes": 5941,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D012",
+  "latencia_ms": 93.7,
+  "paquetes": 6086,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D013",
+  "latencia_ms": 81.7,
+  "paquetes": 4344,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D014",
+  "latencia_ms": 106.6,
+  "paquetes": 3851,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D015",
+  "latencia_ms": 53.6,
+  "paquetes": 5583,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D016",
+  "latencia_ms": 103.6,
+  "paquetes": 7030,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D017",
+  "latencia_ms": 122.3,
+  "paquetes": 4512,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D018",
+  "latencia_ms": 59.6,
+  "paquetes": 4614,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D019",
+  "latencia_ms": 81.0,
+  "paquetes": 5519,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D020",
+  "latencia_ms": 143.0,
+  "paquetes": 5843,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D021",
+  "latencia_ms": 140.1,
+  "paquetes": 6135,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D022",
+  "latencia_ms": 131.7,
+  "paquetes": 4885,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D023",
+  "latencia_ms": 65.1,
+  "paquetes": 3915,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D024",
+  "latencia_ms": 105.1,
+  "paquetes": 5940,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D025",
+  "latencia_ms": 91.0,
+  "paquetes": 4362,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D026",
+  "latencia_ms": 152.0,
+  "paquetes": 4536,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D027",
+  "latencia_ms": 164.6,
+  "paquetes": 5772,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D028",
+  "latencia_ms": 63.0,
+  "paquetes": 1978,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D029",
+  "latencia_ms": 113.6,
+  "paquetes": 6156,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D030",
+  "latencia_ms": 79.2,
+  "paquetes": 7338,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D031",
+  "latencia_ms": 127.4,
+  "paquetes": 5521,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D032",
+  "latencia_ms": 124.9,
+  "paquetes": 5968,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D033",
+  "latencia_ms": 120.4,
+  "paquetes": 6194,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D034",
+  "latencia_ms": 148.7,
+  "paquetes": 5635,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D035",
+  "latencia_ms": 117.2,
+  "paquetes": 5641,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D036",
+  "latencia_ms": 135.9,
+  "paquetes": 4268,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D037",
+  "latencia_ms": 165.3,
+  "paquetes": 4845,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D038",
+  "latencia_ms": 136.6,
+  "paquetes": 4819,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D039",
+  "latencia_ms": 145.6,
+  "paquetes": 6431,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D040",
+  "latencia_ms": 80.2,
+  "paquetes": 5150,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D041",
+  "latencia_ms": 116.6,
+  "paquetes": 5659,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D042",
+  "latencia_ms": 93.6,
+  "paquetes": 6135,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D043",
+  "latencia_ms": 106.8,
+  "paquetes": 3655,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D044",
+  "latencia_ms": 92.3,
+  "paquetes": 3371,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D045",
+  "latencia_ms": 162.1,
+  "paquetes": 3767,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D046",
+  "latencia_ms": 128.9,
+  "paquetes": 3855,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D047",
+  "latencia_ms": 92.9,
+  "paquetes": 5848,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D048",
+  "latencia_ms": 130.4,
+  "paquetes": 5170,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D049",
+  "latencia_ms": 106.5,
+  "paquetes": 5211,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D050",
+  "latencia_ms": 120.6,
+  "paquetes": 5008,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D051",
+  "latencia_ms": 48.8,
+  "paquetes": 4332,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D052",
+  "latencia_ms": 180.3,
+  "paquetes": 5389,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D053",
+  "latencia_ms": 89.7,
+  "paquetes": 6194,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D054",
+  "latencia_ms": 92.8,
+  "paquetes": 4184,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D055",
+  "latencia_ms": 175.1,
+  "paquetes": 1922,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D056",
+  "latencia_ms": 94.3,
+  "paquetes": 5127,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D057",
+  "latencia_ms": 142.0,
+  "paquetes": 5658,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D058",
+  "latencia_ms": 74.4,
+  "paquetes": 5246,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D059",
+  "latencia_ms": 192.9,
+  "paquetes": 5426,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D060",
+  "latencia_ms": 90.3,
+  "paquetes": 6402,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D061",
+  "latencia_ms": 121.3,
+  "paquetes": 3991,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D062",
+  "latencia_ms": 150.3,
+  "paquetes": 3597,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D063",
+  "latencia_ms": 54.9,
+  "paquetes": 4697,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D064",
+  "latencia_ms": 125.1,
+  "paquetes": 3534,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D065",
+  "latencia_ms": 109.8,
+  "paquetes": 5747,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D066",
+  "latencia_ms": 139.1,
+  "paquetes": 2919,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D067",
+  "latencia_ms": 126.6,
+  "paquetes": 4243,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D068",
+  "latencia_ms": 115.5,
+  "paquetes": 5229,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D069",
+  "latencia_ms": 128.5,
+  "paquetes": 3686,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D070",
+  "latencia_ms": 93.5,
+  "paquetes": 2188,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D071",
+  "latencia_ms": 137.3,
+  "paquetes": 3205,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D072",
+  "latencia_ms": 147.4,
+  "paquetes": 4681,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D073",
+  "latencia_ms": 147.1,
+  "paquetes": 5809,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D074",
+  "latencia_ms": 131.9,
+  "paquetes": 6610,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D075",
+  "latencia_ms": 138.4,
+  "paquetes": 3844,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D076",
+  "latencia_ms": 96.0,
+  "paquetes": 6430,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D077",
+  "latencia_ms": 141.7,
+  "paquetes": 5814,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D078",
+  "latencia_ms": 120.0,
+  "paquetes": 3631,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D079",
+  "latencia_ms": 81.0,
+  "paquetes": 5687,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D080",
+  "latencia_ms": 145.1,
+  "paquetes": 1958,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D081",
+  "latencia_ms": 71.8,
+  "paquetes": 5454,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D082",
+  "latencia_ms": 117.1,
+  "paquetes": 4276,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D083",
+  "latencia_ms": 159.5,
+  "paquetes": 5276,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D084",
+  "latencia_ms": 125.9,
+  "paquetes": 4367,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D085",
+  "latencia_ms": 163.6,
+  "paquetes": 4783,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D086",
+  "latencia_ms": 141.1,
+  "paquetes": 6256,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D087",
+  "latencia_ms": 199.5,
+  "paquetes": 5285,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D088",
+  "latencia_ms": 159.9,
+  "paquetes": 6201,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D089",
+  "latencia_ms": 64.4,
+  "paquetes": 5982,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D090",
+  "latencia_ms": 140.4,
+  "paquetes": 5145,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D091",
+  "latencia_ms": 122.4,
+  "paquetes": 6591,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D092",
+  "latencia_ms": 65.3,
+  "paquetes": 4374,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D093",
+  "latencia_ms": 143.7,
+  "paquetes": 4399,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D094",
+  "latencia_ms": 91.2,
+  "paquetes": 3120,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D095",
+  "latencia_ms": 61.1,
+  "paquetes": 6282,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D096",
+  "latencia_ms": 131.7,
+  "paquetes": 5504,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D097",
+  "latencia_ms": 152.1,
+  "paquetes": 5151,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D098",
+  "latencia_ms": 79.7,
+  "paquetes": 3691,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D099",
+  "latencia_ms": 135.9,
+  "paquetes": 6200,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D100",
+  "latencia_ms": 127.8,
+  "paquetes": 5293,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D101",
+  "latencia_ms": 82.1,
+  "paquetes": 4824,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D102",
+  "latencia_ms": 127.6,
+  "paquetes": 4725,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D103",
+  "latencia_ms": 111.3,
+  "paquetes": 7034,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D104",
+  "latencia_ms": 113.2,
+  "paquetes": 5084,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D105",
+  "latencia_ms": 81.3,
+  "paquetes": 5576,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D106",
+  "latencia_ms": 104.3,
+  "paquetes": 4504,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D107",
+  "latencia_ms": 84.6,
+  "paquetes": 5436,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D108",
+  "latencia_ms": 97.4,
+  "paquetes": 4955,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D109",
+  "latencia_ms": 171.1,
+  "paquetes": 2993,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D110",
+  "latencia_ms": 176.1,
+  "paquetes": 3817,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D111",
+  "latencia_ms": 128.7,
+  "paquetes": 4449,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D112",
+  "latencia_ms": 99.6,
+  "paquetes": 5654,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D113",
+  "latencia_ms": 120.7,
+  "paquetes": 5466,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D114",
+  "latencia_ms": 115.0,
+  "paquetes": 5579,
+  "tipo": "sensor"
+ },
+ {
+  "dispositivo": "D115",
+  "latencia_ms": 160.0,
+  "paquetes": 4360,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D116",
+  "latencia_ms": 158.7,
+  "paquetes": 6944,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D117",
+  "latencia_ms": 134.1,
+  "paquetes": 7908,
+  "tipo": "gateway"
+ },
+ {
+  "dispositivo": "D118",
+  "latencia_ms": 133.4,
+  "paquetes": 4526,
+  "tipo": "actuador"
+ },
+ {
+  "dispositivo": "D119",
+  "latencia_ms": 128.8,
+  "paquetes": 4381,
+  "tipo": "gateway"
+ }
+]

@@ -48,7 +48,7 @@ with a switch to light that the reader's browser remembers.
 			} else if err := os.MkdirAll(dir, 0o755); err != nil {
 				return err
 			}
-			page, err := quarto.Render(quarto.Options{Doc: d, Brand: b, Mode: quarto.Send, Work: dir})
+			page, _, err := render(d, b, quarto.Send, dir, "")
 			if err != nil {
 				return err
 			}

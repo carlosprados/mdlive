@@ -1,0 +1,34 @@
+package cmd
+
+import (
+	"path/filepath"
+
+	"github.com/carlosprados/mdlive/internal/assets"
+	"github.com/carlosprados/mdlive/internal/blocks"
+	"github.com/carlosprados/mdlive/internal/brand"
+	"github.com/carlosprados/mdlive/internal/doc"
+	"github.com/carlosprados/mdlive/internal/quarto"
+)
+
+// render expands the blocks and renders the page. It returns the page and the
+// directories of every file the blocks read, which serve watches.
+func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string) (string, []string, error) {
+	r, err := blocks.Expand(d.Body, filepath.Dir(abs(d.Path)))
+	if err != nil {
+		return "", nil, err
+	}
+	var dirs []string
+	for _, p := range r.Refs {
+		dirs = append(dirs, filepath.Dir(p))
+	}
+	o := quarto.Options{Doc: d, Brand: b, Mode: mode, Work: work, AfterBody: afterBody}
+	if r.Charts > 0 {
+		page := *d
+		page.Body = r.Body
+		o.Doc = &page
+		o.Libraries = assets.Vega
+		o.AfterBody = blocks.ChartScript + afterBody
+	}
+	p, err := quarto.Render(o)
+	return p, dirs, err
+}

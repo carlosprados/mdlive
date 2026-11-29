@@ -1,0 +1,10 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "data": {"url": "../data/dispositivos.json"},
+  "mark": {"type": "bar"},
+  "encoding": {
+    "x": {"field": "latencia_ms", "type": "quantitative", "bin": {"maxbins": 20}, "title": "Latencia (ms)"},
+    "y": {"aggregate": "count", "title": "Dispositivos"},
+    "color": {"field": "tipo", "type": "nominal", "title": "Tipo"}
+  }
+}
