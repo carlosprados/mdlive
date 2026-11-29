@@ -23,6 +23,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/carlosprados/mdlive/internal/brand"
+	"github.com/carlosprados/mdlive/internal/browser"
 )
 
 // ChartScript draws every chart block once the page has loaded.
@@ -36,12 +37,15 @@ type Result struct {
 	Charts int
 	// Refs are the files the blocks read, absolute: serve watches them.
 	Refs []string
-	// Diagrams counts the d2 blocks.
+	// Diagrams counts the d2 and Mermaid blocks.
 	Diagrams int
 	// Brand draws the diagrams, which are coloured at build time.
-	Brand  *brand.Brand
-	lang   string
-	styled bool
+	Brand *brand.Brand
+	// Browser draws Mermaid; the caller owns it and closes it.
+	Browser *browser.Browser
+	mpage   *browser.Page
+	lang    string
+	styled  bool
 }
 
 var (
@@ -83,8 +87,9 @@ func (b block) String() string {
 
 // Expand replaces every block in body. dir is the source's directory, what a
 // relative path in it means; lang is the page's language.
-func Expand(body []byte, dir, lang string, b *brand.Brand) (*Result, error) {
-	r := &Result{lang: lang, Brand: b}
+func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser) (*Result, error) {
+	r := &Result{lang: lang, Brand: b, Browser: br}
+	defer r.Close()
 	var out bytes.Buffer
 	lines := strings.SplitAfter(string(body), "\n")
 	heading := ""
@@ -113,6 +118,21 @@ func Expand(body []byte, dir, lang string, b *brand.Brand) (*Result, error) {
 				break
 			}
 		}
+		if info == "mermaid" {
+			if end == len(lines) {
+				return nil, fmt.Errorf("a mermaid fence under %q is never closed: end it with %s", heading, fence)
+			}
+			attrs := parseAttrs(m[3])
+			r.Diagrams++
+			b := block{kind: "diagram", heading: heading, caption: attrs["caption"], n: r.Diagrams}
+			fig, err := r.mermaid(strings.Join(lines[i+1:end], ""), b)
+			if err != nil {
+				return nil, err
+			}
+			out.WriteString(r.diagramStyle() + fig)
+			i = end
+			continue
+		}
 		if info == "d2" {
 			if end == len(lines) {
 				return nil, fmt.Errorf("a d2 fence under %q is never closed: end it with %s", heading, fence)
@@ -124,7 +144,7 @@ func Expand(body []byte, dir, lang string, b *brand.Brand) (*Result, error) {
 			if err != nil {
 				return nil, err
 			}
-			out.WriteString(r.d2Style() + fig)
+			out.WriteString(r.diagramStyle() + fig)
 			i = end
 			continue
 		}
@@ -213,7 +233,7 @@ func (r *Result) links(line, dir, heading string) (string, error) {
 			r.Refs = append(r.Refs, p)
 			var fig string
 			fig, err = r.diagram(raw, filepath.Dir(p), b)
-			return "\n\n" + r.d2Style() + strings.TrimSpace(fig) + "\n\n"
+			return "\n\n" + r.diagramStyle() + strings.TrimSpace(fig) + "\n\n"
 		})
 		if err != nil {
 			return "", err

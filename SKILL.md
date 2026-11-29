@@ -166,7 +166,28 @@ api.pedidos -> cola: publica
   `layout-engine: elk`, fewer or shorter labels, split it. Do not set font
   sizes to get round it.
 
-Still being built: Mermaid diagrams, searchable
+## Diagrams: Mermaid
+
+Every Mermaid type (flowchart, sequence, state, class, ER, gantt, pie…),
+drawn at build time in headless Chrome, once per theme, in the brand's
+colours and body face. The page carries the SVG, not Mermaid.
+
+````markdown
+```mermaid caption="Ciclo de un aviso"
+flowchart TD
+  s[Sensor] --> g[Gateway] -->|MQTT| p[Plataforma]
+```
+````
+
+- Needs Chrome or Chromium on the PATH (`mdlive doctor`).
+- A diagram that does not parse stops the build with Mermaid's own message
+  and the block's heading.
+- Wider than the 800 px column with labels under 11 px once shrunk stops the
+  build: `flowchart TD` instead of `LR`, shorter labels, or split it.
+- For architecture with containers, prefer D2; Mermaid for sequences, states,
+  gantt and quick flows.
+
+Still being built: searchable
 tables, KPI cards, 3D plots and the automatic browser check. Until a block
 exists, do **not** paste raw HTML or `<script>` into the source to get one:
 it bypasses the brand, the dark theme and the offline guarantee. Say it is not

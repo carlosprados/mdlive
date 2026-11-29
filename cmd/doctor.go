@@ -42,7 +42,7 @@ func doctorCmd() *cobra.Command {
 			if chrome != "" {
 				fmt.Fprintf(w, "  ✓ chrome   %s\n", chrome)
 			} else {
-				fmt.Fprintf(w, "  - chrome   not installed; needed to check pages: https://www.google.com/chrome/\n")
+				fmt.Fprintf(w, "  - chrome   not installed; needed for Mermaid diagrams and to check pages: https://www.google.com/chrome/\n")
 			}
 			fmt.Fprintf(w, "  brands     %s\n", brandsDir())
 			if missing > 0 {

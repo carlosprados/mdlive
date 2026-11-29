@@ -6,6 +6,7 @@ import (
 	"github.com/carlosprados/mdlive/internal/assets"
 	"github.com/carlosprados/mdlive/internal/blocks"
 	"github.com/carlosprados/mdlive/internal/brand"
+	"github.com/carlosprados/mdlive/internal/browser"
 	"github.com/carlosprados/mdlive/internal/doc"
 	"github.com/carlosprados/mdlive/internal/quarto"
 )
@@ -14,7 +15,9 @@ import (
 // directories of every file the blocks read, which serve watches.
 func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string) (string, []string, error) {
 	lang, _ := d.Meta["lang"].(string)
-	r, err := blocks.Expand(d.Body, filepath.Dir(abs(d.Path)), lang, &b)
+	br := browser.New() // started only if a block needs it
+	defer br.Close()
+	r, err := blocks.Expand(d.Body, filepath.Dir(abs(d.Path)), lang, &b, br)
 	if err != nil {
 		return "", nil, err
 	}

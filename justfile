@@ -27,10 +27,11 @@ vendor:
     #!/usr/bin/env bash
     set -euo pipefail
     v=internal/assets/vendor; t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
-    for spec in vega@6.4.0:vega vega-lite@6.4.3:vega-lite vega-embed@7.4.0:vega-embed; do
+    for spec in vega@6.4.0:vega vega-lite@6.4.3:vega-lite vega-embed@7.4.0:vega-embed mermaid@12.3.0:mermaid; do
         pkg=${spec%%:*}; name=${spec##*:}; ver=${pkg##*@}
         (cd "$t" && npm pack "$pkg" --silent >/dev/null && mkdir "$name" && tar xzf "$name-$ver.tgz" -C "$name")
-        cp "$t/$name/package/build/$name.min.js" "$v/$name-$ver.min.js"
+        dist=build; [ "$name" = mermaid ] && dist=dist
+        cp "$t/$name/package/$dist/$name.min.js" "$v/$name-$ver.min.js"
         cp "$t/$name/package/LICENSE" "$v/licenses/$name.txt"
     done
     (cd "$v" && sha256sum *.js > SHA256SUMS && cat SHA256SUMS)
