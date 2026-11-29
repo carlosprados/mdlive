@@ -1,0 +1,70 @@
+package quarto
+
+import (
+	"encoding/base64"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"github.com/carlosprados/mdlive/internal/theme"
+)
+
+// Quarto shows a brand's logo only in a navbar or a sidebar, which a
+// document has neither of: the logo was copied, declared, and never drawn.
+// mdlive puts it above the title itself, once per theme.
+
+// LogoPx is the logo's height on the page: about mdbrand's 16 mm header.
+const LogoPx = 44
+
+var hexRe = regexp.MustCompile(`#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b`)
+
+// darkSVG is the logo for the dark ground: every colour that does not reach
+// 3:1 there is lightened in its own hue. The light theme keeps the logo as
+// the brand prints it on paper.
+func darkSVG(svg string) string {
+	return hexRe.ReplaceAllStringFunc(svg, func(c string) string {
+		if len(c) == 4 {
+			c = "#" + strings.Repeat(c[1:2], 2) + strings.Repeat(c[2:3], 2) + strings.Repeat(c[3:4], 2)
+		}
+		return theme.Reach(c, theme.DarkGround, theme.Graphics)
+	})
+}
+
+// logoHTML is the logo in both themes, or "" when the brand has none.
+func logoHTML(path string) (string, error) {
+	if path == "" {
+		return "", nil
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	ext := strings.ToLower(filepath.Ext(path))
+	mime := map[string]string{".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}[ext]
+	if mime == "" {
+		return "", fmt.Errorf("logo %s: mdlive shows svg, png, jpg and webp logos", path)
+	}
+	uri := func(b []byte) string { return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(b) }
+	light, dark, plate := uri(raw), uri(raw), ""
+	if ext == ".svg" {
+		dark = uri([]byte(darkSVG(string(raw))))
+	} else {
+		// A picture cannot be recoloured: on the dark ground it sits on a
+		// light plate, as a printed logo would.
+		plate = " mdlive-logo-plate"
+	}
+	return fmt.Sprintf(`<div class="mdlive-logo">
+<img class="mdlive-light" src="%s" alt="">
+<img class="mdlive-dark%s" src="%s" alt="">
+</div>
+<style>
+.mdlive-logo { margin: 0 0 1rem; }
+.mdlive-logo img { height: %dpx; width: auto; }
+.mdlive-logo .mdlive-dark, body.quarto-dark .mdlive-logo .mdlive-light { display: none; }
+body.quarto-dark .mdlive-logo .mdlive-dark { display: inline-block; }
+.mdlive-logo-plate { background: #FFFFFF; padding: 6px 10px; border-radius: 6px; box-sizing: content-box; }
+</style>
+`, light, plate, dark, LogoPx), nil
+}

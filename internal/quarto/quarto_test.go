@@ -53,3 +53,21 @@ func TestAccents(t *testing.T) {
 		t.Errorf("light should take the accent, the primary is 2.2:1 on white:\n%s", css)
 	}
 }
+
+// A logo drawn for paper keeps its colours where they read on the dark
+// ground, and only the ones that do not are lightened: Amplía's orange and
+// grey pass, a near-black wordmark would vanish.
+func TestDarkSVG(t *testing.T) {
+	out := darkSVG(`<path style="fill:#f68e1b"/><path fill="#a3a5a4"/><text fill="#222"/>`)
+	if !strings.Contains(out, "#F68E1B") || !strings.Contains(out, "#A3A5A4") {
+		t.Errorf("colours that read on dark were changed: %s", out)
+	}
+	if strings.Contains(out, "#222") || strings.Contains(out, "#222222") {
+		t.Errorf("a near-black stayed on the dark ground: %s", out)
+	}
+	for _, c := range hexRe.FindAllString(out, -1) {
+		if r := theme.Contrast(c, theme.DarkGround); r < theme.Graphics-0.01 {
+			t.Errorf("%s is %.2f:1 on the dark ground", c, r)
+		}
+	}
+}

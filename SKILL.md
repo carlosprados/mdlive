@@ -56,6 +56,9 @@ Texto, listas, tablas Markdown, imágenes relativas al fichero, código.
 - `: Caption` under a table captions it; `::: {.keep}` and other mdbrand page
   controls are accepted and do nothing on a page.
 - Pictures are found beside the source; keep them in the source's folder.
+- The brand's logo goes above the title, in both themes: an SVG keeps its
+  colours where they read on dark and has the others lightened; a PNG or JPG
+  sits on a light plate in the dark theme.
 - The brand: `--brand` > front matter > `~/.config/mdlive/config.yaml`
   (`brand:`), else mdbrand's configuration. Bundles are mdbrand's own, found in
   `--brands-dir`, `MDLIVE_BRANDS_DIR`, mdlive's or mdbrand's `brands_dir`.
