@@ -9,9 +9,17 @@ check:
     go vet ./...
     go test ./...
 
+# The binary into $PREFIX/bin (default ~/.local/bin), and the agent skill
+# from that same binary, so the two never drift apart.
 install: build
     install -Dm755 mdlive {{prefix}}/bin/mdlive
+    {{prefix}}/bin/mdlive skill install --force
     @echo "installed {{prefix}}/bin/mdlive ({{version}})"
+
+# The owner's machine: ~/Dropbox/Charlie/bin, synced to his other machines.
+# Run after every release, from the tagged commit.
+install-charlie:
+    PREFIX=$HOME/Dropbox/Charlie just install
 
 # Re-fetch the vendored libraries from npm at the versions in
 # internal/assets/assets.go, and rewrite their checksums.

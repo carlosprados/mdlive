@@ -27,7 +27,14 @@ var g global
 
 // Execute runs the command line.
 func Execute() {
-	root := &cobra.Command{
+	if err := root().Execute(); err != nil {
+		fmt.Fprintln(os.Stderr, "mdlive:", err)
+		os.Exit(1)
+	}
+}
+
+func root() *cobra.Command {
+	c := &cobra.Command{
 		Use:   "mdlive",
 		Short: "Markdown to a branded, interactive HTML page",
 		Long: `mdlive turns Markdown into a branded, interactive page: dark by default with
@@ -38,6 +45,7 @@ opened from disk with no network.
   mdlive serve report.md            served on this machine, rebuilt on save
   mdlive serve report.md --browser vivaldi
   mdlive doctor                     what it needs, and how to install it
+  mdlive skill install              teach an AI agent to drive mdlive
 
 The brand comes from --brand, else the front matter (mdlive: {brand: x}, or
 mdbrand: {brand: x}, so one source builds both a PDF and a page), else the
@@ -47,13 +55,10 @@ fonts.office, and ignores the keys only mdbrand uses.`,
 		SilenceErrors: true,
 		Version:       Version,
 	}
-	root.PersistentFlags().StringVar(&g.brandsDir, "brands-dir", "", "directory holding brand bundles (env MDLIVE_BRANDS_DIR; default: mdlive's, else mdbrand's configuration)")
-	root.PersistentFlags().StringVar(&g.brand, "brand", "", "brand bundle, or none; overrides the front matter")
-	root.AddCommand(buildCmd(), serveCmd(), doctorCmd())
-	if err := root.Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, "mdlive:", err)
-		os.Exit(1)
-	}
+	c.PersistentFlags().StringVar(&g.brandsDir, "brands-dir", "", "directory holding brand bundles (env MDLIVE_BRANDS_DIR; default: mdlive's, else mdbrand's configuration)")
+	c.PersistentFlags().StringVar(&g.brand, "brand", "", "brand bundle, or none; overrides the front matter")
+	c.AddCommand(buildCmd(), serveCmd(), doctorCmd(), skillCmd())
+	return c
 }
 
 // config is ~/.config/mdlive/config.yaml.
