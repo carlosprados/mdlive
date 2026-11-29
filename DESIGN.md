@@ -1,0 +1,257 @@
+# mdlive — design
+
+Status: proposal, before any code. Decisions marked **decided** were taken with
+the owner; the rest are open until the first milestone settles them.
+
+## What it is
+
+A Go CLI that turns Markdown into a branded, interactive HTML page: charts you
+can hover, brush and filter, diagrams, tables with search and filters, 3D
+plots, key figures. It is mdbrand's sibling for the screen. mdbrand makes the
+PDF and refuses an HTML export; mdlive makes the page and never makes a PDF.
+
+It exists for the same reason mdbrand does. An AI can write any HTML, and
+almost all of it fails in silence: a library that loads from a CDN and is
+missing offline, a chart with no data, a number printed `30,000` in a Spanish
+report, orange words on a beige box. **A page that would reach its reader
+broken must stop the build, naming the fix.** The page is opened in a real
+browser before it is declared done.
+
+Non-goals: a site generator, a theme designer, a notebook, a dashboard
+server with live data, arbitrary JavaScript written by the author. The blocks
+are a closed catalogue; the closure is what makes the page checkable.
+
+## Decisions
+
+- **decided** Public repository, MIT, `github.com/carlosprados/mdlive`. Like
+  mdbrand: licensed fonts and client logos never enter it.
+- **decided** Quarto is the engine, as pandoc and XeLaTeX are mdbrand's: a
+  required dependency that `mdlive doctor` names with its install command.
+  A spike (Quarto 1.11.9, 2026-11-29) showed what it gives and what it does
+  not; see *Why Quarto, and what it lacks*.
+- **decided** mdbrand is not split. mdlive reads `brand.yaml` with its own
+  tolerant reader of the keys it uses, and ignores the ones only mdbrand
+  reads (`page:`, `slides:`, `thesis:`, `diagrams:`…). It adds no key of
+  its own: mdbrand stops on an unknown key (its invariant 19), so a bundle
+  must stay valid for both.
+- **decided** Two ways to deliver the same page, with the same interactivity:
+  - `mdlive build doc.md`: one `.html` that works opened as a file, offline,
+    on any machine. Every library, datum and font inside it.
+  - `mdlive serve doc.md`: a local server, live reload on save, and the
+    browser the owner names opened on it. For his own screen or a shared one.
+- **decided** Observable JS (`ojs` blocks) is allowed in `serve` only. Quarto
+  disables it on `file://` ("run this document in a web server"), so in
+  `build` an `ojs` block stops the build, naming the catalogue block that
+  does the same or `serve`. Published on a web server, it works too.
+- **decided** Charts are interactive: Vega-Lite (tooltips, zoom and pan,
+  legend filter, a selection in one chart filtering another) and Plotly for
+  3D (rotate, zoom).
+- **decided** Every page has a light and a dark theme and a switch between
+  them; **dark is the default**. The reader's choice is remembered in the
+  browser. See *Light and dark*.
+
+## Why Quarto, and what it lacks
+
+What the spike measured, on a synthetic billing report:
+
+| | Quarto alone |
+|---|---|
+| Build | 5 s, pandoc 3.10 inside |
+| Mermaid | native, rendered in the browser |
+| `_brand.yml` | headings and body faces, text and link colours |
+| `embed-resources` | inlines `<script src>`, CSS and pictures at build time |
+| Observable `Inputs.table`, `Plot` | bundled, work offline over HTTP |
+| Observable on `file://` | **disabled**, every cell replaced by an error |
+| `require("vega-embed")`, `import` from a notebook | fetched from a CDN at view time: **blank offline, exit 0** |
+| Brand on figures | none: Mermaid orange text on beige (2.4:1), d2's blue, Plot's Tableau palette, Vega's Helvetica |
+| Locale in a Spanish page | Plot axes `160,000`; Vega months `February` |
+| D2 (data-intuitive extension) | unsized: one diagram's labels ~6 px, an animated one half a screen tall |
+| Size | 15 MB, of which ~10 MB are the two Google faces, every weight and script, URL-encoded |
+| Checks | none. A chart cell that returned the wrong value printed `Object {…}`, exit 0 |
+
+Vega, Vega-Lite, Vega-Embed and Plotly loaded through `<script src>` were
+inlined by `embed-resources` and the page worked whole on `file://` with the
+network cut. That is the route the catalogue takes.
+
+So mdlive is to Quarto what mdbrand is to pandoc: the decisions taken once,
+the traps turned into behaviour, the result read back.
+
+## Pipeline
+
+```
+doc.md ─► parse front matter, find blocks ─► render what renders at build time
+        (D2 → SVG, data files → JSON)  ─► write doc.qmd + _brand.yml + assets
+        ─► quarto render ─► page ─► open in headless Chrome and check
+        ─► build: one file          serve: served from memory, reloaded
+```
+
+The author writes Markdown, not `.qmd`: mdlive owns the Quarto side, so a
+Quarto upgrade or a change of engine does not reach the document.
+
+Libraries (Vega 5, Vega-Lite 5, Vega-Embed 6, Plotly 2, the table component)
+are vendored into the binary with `//go:embed` at pinned versions, written
+beside the `.qmd` and referenced by relative path: `embed-resources` inlines
+them in `build`, the server serves them in `serve`. No page fetches a CDN.
+About 6 MB on the binary; their licences (BSD-3, MIT) allow it.
+
+## Blocks
+
+A fenced block per kind, with attributes in the info string as in mdbrand.
+
+| Block | What it draws | Interactivity |
+|---|---|---|
+| ```` ```vega-lite ```` or a `.vl.json` | Vega-Lite spec, data inline or from `data/` | tooltips, zoom/pan, legend filter, cross-chart selection |
+| ```` ```d2 ```` or a `.d2` | D2, rendered to SVG at build time | boards stepped by `animate`; zoom on click |
+| ```` ```mermaid ```` | every Mermaid diagram type, rendered at build time | none (an SVG per theme) |
+| ```` ```table ```` | a data file or a Markdown table | search across rows, sort by any column |
+| ```` ```kpi ```` | key figures as cards | none |
+| ```` ```plot3d ```` | Plotly surface, scatter or mesh from data | rotate, zoom, hover |
+| ```` ```ojs ```` | Observable JS | anything; `serve` only |
+
+What the build does for each, and why:
+
+- **Brand where the author did not choose** (mdbrand's invariant 21): a
+  Vega `config` filled only where the spec is silent; d2
+  `theme-overrides`; Mermaid `themeVariables`; Plotly's layout and
+  colourway. Fills take the primary; text on it is held to 4.5:1 and lines to
+  3:1, darkened in the same hue when short.
+- **Locale** (mdbrand's invariant 20): Vega gets `config.locale` with
+  d3-format and d3-time-format tables for the page's `lang`; Plotly its
+  locale; the table formats numbers by `lang`. A dated chart in a language
+  with no tables stops rather than print English.
+- **Sizing for a screen**: a figure's text is measured in CSS px at the
+  page's measure and held to a band (labels 11–16 px by default). D2's
+  scale is set from the SVG, never left to the browser.
+- **Data**: `data/` files read as mdbrand reads them: separator detected,
+  BOM stripped, a field a chart plots must be a column of the data, a
+  remote URL refused. Inlined as JSON, so `file://` never fetches.
+
+## Brand
+
+From the bundle (`--brand`, front matter, configuration — flag > front matter
+> configuration, as mdbrand's invariant 6):
+
+- colours: `primary`, `text`, `rule`, `link`, `accent`, `colors.named`;
+- logo: `logo`;
+- faces: **`fonts.office`**, not `fonts.body`/`fonts.display`. A page, like a
+  .docx, is set on the reader's machine, and `fonts.office` is already the
+  bundle's answer to "faces a reader can have": free faces (Inter,
+  Montserrat, Roboto Mono for Amplía). A desktop licence such as Gotham's
+  does not cover a web page. The woff2 files are fetched once from Google
+  Fonts into a cache, cut to the weights used and Latin + Latin Extended,
+  and embedded: the spike's 10 MB of faces should be under 300 KB.
+
+## Light and dark
+
+Dark by default, a switch in the page's header, and the choice kept in
+`localStorage` (wrapped in try/catch: a private window has none, and the
+page must still open dark). Quarto has the mechanism: a `light` and a `dark`
+theme, the first listed is the default, and its own toggle.
+
+What Quarto does not do, and mdlive must:
+
+- **A dark brand nobody wrote.** `brand.yaml` has one set of colours, for
+  paper, and cannot take a dark set: mdbrand would stop on the new key. So the
+  dark theme is derived: a near-black ground, text lightened in its own hue
+  until it reads at 4.5:1 (Amplía's grey `5D6266` is 3.4:1 on black), the
+  primary kept where it passes (Amplía's orange passes as a fill and as
+  words on dark, where it fails on white) and lightened where it does not.
+  The derivation is deterministic and tested, like mdbrand's darkened accent.
+- **Figures follow the switch.** Theming the page leaves every figure in the
+  colours it was drawn with: a white chart in a dark page. Vega is embedded
+  again with the dark `config`; Plotly takes a `relayout`; Mermaid is drawn
+  again with its dark `themeVariables`; D2 is rendered twice at build time
+  (light and dark SVGs, d2 has `dark-theme-overrides` for exactly this) and
+  the switch shows one. D2's own `prefers-color-scheme` block follows the
+  operating system, not the switch, so it is not the mechanism.
+- **Checked in both.** The browser check runs every test once per theme:
+  contrast, empty blocks and console errors after the switch, both ways.
+
+## The check: a real browser
+
+After every build, mdlive opens the page in headless Chrome over the
+DevTools protocol (`chromedp`, no Node) and stops the build on:
+
+- an uncaught exception or a console error;
+- any request to a host other than the page's own (the offline promise);
+- a block that drew nothing: each block is wrapped with
+  `data-mdlive-block`, and each must hold an `svg` or a `canvas` with an
+  area, or a table with rows;
+- an Observable error cell (`.observablehq--error`);
+- text under 4.5:1 against its background, computed on the rendered styles;
+- horizontal overflow at 390 px wide (a phone) and at 1280 px;
+- a face the page asked for that `document.fonts` did not load.
+
+Each names the block by its heading and kind, and the fix. What cannot be
+measured is said as a warning, and nothing measured is let through by a flag.
+
+## Commands
+
+```
+mdlive build doc.md [-o doc.html]       one self-contained page
+mdlive serve doc.md [--browser chrome|vivaldi|firefox] [--port N] [--listen addr]
+                                        live page; localhost unless --listen
+mdlive doctor                           Quarto, d2, Chrome: version and install command
+mdlive example [name]                   worked examples, written out of the binary
+mdlive skill install [--force]          SKILL.md for agents
+```
+
+`serve` rebuilds on a change to any file the build read (watching
+directories, as mdbrand's `-w` does, since editors save by rename) and tells
+the page to reload over server-sent events. A failed build keeps the last
+good page on screen and shows the error over it. `--browser` runs the named
+browser's binary with the URL in a new window; without it, `xdg-open` (Linux)
+or `open` (macOS). `--listen 0.0.0.0` is the only way the page leaves the
+machine.
+
+## Agents
+
+As mdbrand: `SKILL.md` embedded in the binary, every block with a copyable
+example, `--help` as the manual, examples written out by `mdlive example`.
+The skill tells an agent which block answers which question (a trend, a
+share, a flow, a ranking, a lookup) so a page is rich by choice of block,
+not by hand-written JavaScript.
+
+## Layout
+
+```
+main.go                 //go:embed SKILL.md, vendored libraries, examples
+cmd/                    cobra commands; help text is the manual
+internal/brand/         the tolerant reader of brand.yaml
+internal/blocks/        each block: parse, render at build time, check
+internal/data/          data/ files
+internal/quarto/        the .qmd and _brand.yml written, quarto render
+internal/check/         headless Chrome checks
+internal/serve/         server, watch, reload, browser launch
+internal/run/           external commands, with their output on failure
+testdata/               fixtures that must come out clean; traps/ that must fail
+```
+
+## Milestones
+
+1. **Skeleton.** `build` and `serve` of plain Markdown through Quarto with the
+   brand; browser launch; reload. `doctor`.
+2. **Charts.** Vega-Lite vendored, branded, localised, sized; data files.
+3. **The check.** chromedp, the list above, the traps for each.
+4. **Diagrams.** D2 sized and branded, animated boards; Mermaid themed and
+   held to contrast.
+5. **Tables, KPIs, 3D.**
+6. **Observable in `serve`**, refused in `build`.
+7. **Agents and release.** SKILL.md, examples, README, CI, GoReleaser.
+8. **Publishing.** A `--site` output for enredando.me's Hugo, with the
+   libraries shared between pages instead of inlined in each; agreed with
+   that site's maintainer.
+
+## Settled after the first review
+
+- **decided** The table is a component of our own, in VanJS: sort by any
+  column and search across the rows. A few KB against Tabulator's ~400 KB,
+  in the owner's stack. Column filters and pagination come only if a real
+  page needs them.
+- **decided** Mermaid is rendered at build time, in the same headless Chrome
+  the check uses, to an SVG per theme: 2.7 MB less per page, its text
+  measurable like D2's, and nothing to run in the reader's browser.
+
+## Open
+
+- Whether a page may carry a PDF link built by mdbrand from the same source.

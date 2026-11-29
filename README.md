@@ -1,0 +1,52 @@
+# mdlive
+
+Markdown to a branded, interactive HTML page. The sibling of
+[mdbrand](https://github.com/carlosprados/mdbrand): mdbrand makes the PDF,
+mdlive makes the page.
+
+**Status: milestone 1 of 8.** It builds and serves plain Markdown with a
+brand, dark by default with a switch to light. Interactive charts, diagrams,
+tables, 3D and the browser check come next; see [DESIGN.md](DESIGN.md).
+
+```sh
+mdlive build report.md                    # report.html: one file, works offline
+mdlive serve report.md                    # served here, rebuilt on every save
+mdlive serve report.md --browser vivaldi  # chrome, chromium, vivaldi, firefox, brave, edge
+mdlive doctor                             # what it needs, and how to install it
+```
+
+## What it does now
+
+- **One file to send.** `build` writes a page that holds its styles and fonts
+  and opens from disk with no network.
+- **Dark first.** Every page opens dark and has a switch to light; the reader's
+  browser remembers the choice. The dark colours are derived from the brand's,
+  which were chosen for white: each keeps its hue and moves in lightness until
+  it reads (WCAG 4.5:1 for words, 3:1 for graphics).
+- **The brand of an mdbrand bundle.** Colours, logo and `fonts.office`, the
+  bundle's faces a reader can have. Keys only mdbrand reads are ignored, and
+  mdlive adds none, so one bundle serves both tools. The faces are fetched once
+  from Google Fonts, cut to the weights the page sets and the Latin subsets,
+  cached, and embedded.
+- **Live on your screen.** `serve` opens the browser you name, rebuilds on every
+  save of the source, its data or the brand, and reloads it. A save that does
+  not build keeps the last good page with the error over it. It listens on
+  localhost; `--listen 0.0.0.0:PORT` is the only way it reaches the network.
+
+The brand comes from `--brand`, else the front matter (`mdlive: {brand: x}`,
+or `mdbrand: {brand: x}` so one source builds both), else the configuration.
+Bundles are looked for in `--brands-dir`, `MDLIVE_BRANDS_DIR`,
+`~/.config/mdlive/config.yaml`, then mdbrand's own configuration.
+
+## Install
+
+Needs [Quarto](https://quarto.org/docs/get-started/) 1.7 or later.
+
+```sh
+go install github.com/carlosprados/mdlive@latest
+mdlive doctor
+```
+
+## Licence
+
+MIT. Fonts and client logos never enter this repository.

@@ -1,0 +1,272 @@
+// Package quarto writes what Quarto reads — the page as a .qmd and the brand
+// as two brand files, dark and light — and runs it. mdlive owns this side:
+// the author writes Markdown, so a Quarto upgrade or a change of engine never
+// reaches the document.
+package quarto
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/carlosprados/mdlive/internal/brand"
+	"github.com/carlosprados/mdlive/internal/doc"
+	"github.com/carlosprados/mdlive/internal/fonts"
+	"github.com/carlosprados/mdlive/internal/run"
+	"github.com/carlosprados/mdlive/internal/theme"
+)
+
+// Mode is how the page reaches its reader.
+type Mode int
+
+const (
+	// Send is one file that works opened from disk, offline.
+	Send Mode = iota
+	// Serve is a page served by mdlive, with assets beside it.
+	Serve
+)
+
+// Stem is the name the page is rendered under in the work directory.
+const Stem = "page"
+
+// Options are a render's inputs.
+type Options struct {
+	Doc   *doc.Doc
+	Brand brand.Brand
+	Mode  Mode
+	Work  string // an empty directory, owned by the caller
+	// AfterBody is HTML appended to the page, for serve's reload script.
+	AfterBody string
+}
+
+// Render writes the project into o.Work and renders it. It returns the path
+// of the page.
+func Render(o Options) (string, error) {
+	light, dark, err := theme.Derive(theme.Brand{
+		Primary: o.Brand.Primary, Text: o.Brand.Text, Rule: o.Brand.Rule,
+		Link: o.Brand.Link, Accent: o.Brand.Accent,
+	})
+	if err != nil {
+		return "", err
+	}
+	logo := ""
+	if o.Brand.Logo != "" {
+		logo = "logo" + filepath.Ext(o.Brand.Logo)
+		if err := copyFile(o.Brand.Logo, filepath.Join(o.Work, logo)); err != nil {
+			return "", err
+		}
+	}
+	for name, p := range map[string]theme.Palette{"_brand-light.yml": light, "_brand-dark.yml": dark} {
+		if err := writeYAML(filepath.Join(o.Work, name), brandFile(o.Brand, p, logo)); err != nil {
+			return "", err
+		}
+	}
+	if o.AfterBody != "" {
+		if err := os.WriteFile(filepath.Join(o.Work, "after-body.html"), []byte(o.AfterBody), 0o644); err != nil {
+			return "", err
+		}
+	}
+	faces, err := fonts.CSS(pageFaces(o.Brand))
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(o.Work, "fonts.html"), []byte("<style>\n"+faces+"</style>\n"), 0o644); err != nil {
+		return "", err
+	}
+	qmd, err := page(o)
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(o.Work, Stem+".qmd"), qmd, 0o644); err != nil {
+		return "", err
+	}
+	if _, err := run.Cmd(o.Work, "quarto", "render", Stem+".qmd", "--to", "html"); err != nil {
+		return "", err
+	}
+	return filepath.Join(o.Work, Stem+".html"), nil
+}
+
+// page is the .qmd: the author's metadata, then what mdlive decides.
+func page(o Options) ([]byte, error) {
+	meta := map[string]any{}
+	for k, v := range o.Doc.Meta {
+		meta[k] = v
+	}
+	// Quarto takes the default theme from the order of these keys: dark
+	// first makes the page open dark, with the switch to light. A yaml map
+	// would sort them, so the brand is written by hand below.
+	delete(meta, "brand")
+	html := map[string]any{
+		"embed-resources": o.Mode == Send,
+		// Pictures the author links are beside the source, not here.
+		"resource-path": []string{".", filepath.Dir(absPath(o.Doc.Path))},
+		// The faces, once, whatever the theme: see package fonts.
+		"include-in-header": "fonts.html",
+	}
+	if o.AfterBody != "" {
+		html["include-after-body"] = "after-body.html"
+	}
+	if f, ok := meta["format"].(map[string]any); ok {
+		if h, ok := f["html"].(map[string]any); ok {
+			for k, v := range h {
+				if _, set := html[k]; !set {
+					html[k] = v
+				}
+			}
+		}
+	}
+	meta["format"] = map[string]any{"html": html}
+	front, err := yaml.Marshal(meta)
+	if err != nil {
+		return nil, err
+	}
+	var b strings.Builder
+	b.WriteString("---\n")
+	b.WriteString("brand:\n  dark: _brand-dark.yml\n  light: _brand-light.yml\n")
+	b.Write(front)
+	b.WriteString("---\n\n")
+	b.Write(o.Doc.Body)
+	return []byte(b.String()), nil
+}
+
+func brandFile(b brand.Brand, p theme.Palette, logo string) map[string]any {
+	palette := map[string]any{"rule": p.Rule, "accent": p.Accent}
+	for n, c := range b.Named {
+		palette[n] = theme.Reach(c, p.Background, theme.Text)
+	}
+	// The faces are mdlive's own @font-face rules (fonts.html): to the brand
+	// they are system faces, so Quarto neither fetches nor embeds them.
+	var faces []map[string]any
+	seen := map[string]bool{}
+	for _, f := range []string{b.Body, b.Display, b.Mono} {
+		if f != "" && !seen[f] {
+			seen[f] = true
+			faces = append(faces, map[string]any{"family": f, "source": "system"})
+		}
+	}
+	codeBg := "#F1F3F4"
+	if p.Background != theme.LightGround {
+		codeBg = "#252A2F"
+	}
+	out := map[string]any{
+		"meta": map[string]any{"name": first(b.DisplayName, b.Name)},
+		"color": map[string]any{
+			"palette":    palette,
+			"foreground": p.Foreground,
+			"background": p.Background,
+			"primary":    p.Primary,
+		},
+		"typography": map[string]any{
+			"fonts":     faces,
+			"base":      b.Body,
+			"headings":  map[string]any{"family": b.Display, "weight": 500},
+			"monospace": b.Mono,
+			"link":      map[string]any{"color": p.Link},
+			// Quarto's inline code took a light box in the dark theme too.
+			"monospace-inline": map[string]any{
+				"color":            theme.Reach(p.Foreground, codeBg, theme.Text),
+				"background-color": codeBg,
+			},
+		},
+	}
+	if logo != "" {
+		out["logo"] = map[string]any{"medium": logo}
+	}
+	return out
+}
+
+// pageFaces are the weights the page sets: body regular and semibold with
+// italics, headings medium and semibold, code regular.
+func pageFaces(b brand.Brand) []fonts.Face {
+	faces := map[string]*fonts.Face{}
+	var order []string
+	add := func(family string, italic bool, weights ...int) {
+		if family == "" {
+			return
+		}
+		f, ok := faces[family]
+		if !ok {
+			f = &fonts.Face{Family: family}
+			faces[family] = f
+			order = append(order, family)
+		}
+		f.Italic = f.Italic || italic
+		for _, w := range weights {
+			if !slices.Contains(f.Weights, w) {
+				f.Weights = append(f.Weights, w)
+			}
+		}
+	}
+	add(b.Body, true, 400, 600)
+	add(b.Display, false, 500, 600)
+	add(b.Mono, false, 400)
+	out := make([]fonts.Face, 0, len(order))
+	for _, n := range order {
+		out = append(out, *faces[n])
+	}
+	return out
+}
+
+var quartoVersionRe = regexp.MustCompile(`^(\d+)\.(\d+)`)
+
+// Version is the installed Quarto's version, or an error naming how to
+// install it.
+func Version() (string, error) {
+	if run.Look("quarto") == "" {
+		return "", fmt.Errorf("quarto is not installed: https://quarto.org/docs/get-started/")
+	}
+	out, err := run.Cmd("", "quarto", "--version")
+	if err != nil {
+		return "", err
+	}
+	v := strings.TrimSpace(out)
+	m := quartoVersionRe.FindStringSubmatch(v)
+	if m == nil {
+		return v, fmt.Errorf("quarto --version printed %q, not a version", v)
+	}
+	major, _ := strconv.Atoi(m[1])
+	minor, _ := strconv.Atoi(m[2])
+	if major < 1 || (major == 1 && minor < 7) {
+		return v, fmt.Errorf("quarto %s is too old: mdlive needs 1.7 or later, for a brand with a dark theme", v)
+	}
+	return v, nil
+}
+
+func writeYAML(path string, v any) error {
+	b, err := yaml.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, b, 0o644)
+}
+
+func copyFile(src, dst string) error {
+	b, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(dst, b, 0o644)
+}
+
+func absPath(p string) string {
+	a, err := filepath.Abs(p)
+	if err != nil {
+		return p
+	}
+	return a
+}
+
+func first(s ...string) string {
+	for _, v := range s {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}

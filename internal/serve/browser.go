@@ -1,0 +1,68 @@
+package serve
+
+import (
+	"fmt"
+	"runtime"
+	"sort"
+	"strings"
+
+	"github.com/carlosprados/mdlive/internal/run"
+)
+
+// browsers maps the names an owner types to the binaries that answer to them,
+// in the order they are tried: packages name them differently.
+var browsers = map[string][]string{
+	"chrome":   {"google-chrome", "google-chrome-stable", "chromium", "chromium-browser"},
+	"chromium": {"chromium", "chromium-browser"},
+	"vivaldi":  {"vivaldi", "vivaldi-stable"},
+	"firefox":  {"firefox"},
+	"brave":    {"brave-browser", "brave"},
+	"edge":     {"microsoft-edge", "microsoft-edge-stable"},
+}
+
+// macApps are the same browsers as macOS application names.
+var macApps = map[string]string{
+	"chrome": "Google Chrome", "chromium": "Chromium", "vivaldi": "Vivaldi",
+	"firefox": "Firefox", "brave": "Brave Browser", "edge": "Microsoft Edge",
+}
+
+// Open shows url in the named browser, or in the system's default when name
+// is "". It does not wait for the browser.
+func Open(name, url string) error {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if runtime.GOOS == "darwin" {
+		if name == "" {
+			return run.Start("open", url)
+		}
+		app, ok := macApps[name]
+		if !ok {
+			return unknown(name)
+		}
+		return run.Start("open", "-a", app, url)
+	}
+	if name == "" {
+		if run.Look("xdg-open") == "" {
+			return fmt.Errorf("no default browser to open (xdg-open is not installed): pass --browser, or open %s", url)
+		}
+		return run.Start("xdg-open", url)
+	}
+	bins, ok := browsers[name]
+	if !ok {
+		return unknown(name)
+	}
+	for _, b := range bins {
+		if run.Look(b) != "" {
+			return run.Start(b, "--new-window", url)
+		}
+	}
+	return fmt.Errorf("%s is not installed here (looked for %s); open %s yourself", name, strings.Join(bins, ", "), url)
+}
+
+func unknown(name string) error {
+	names := make([]string, 0, len(browsers))
+	for n := range browsers {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return fmt.Errorf("browser %q: mdlive knows %s", name, strings.Join(names, ", "))
+}

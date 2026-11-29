@@ -1,0 +1,238 @@
+// Package serve shows a page on the owner's screen: a local server, a
+// rebuild on every save, and a reload in the browser. A failed build keeps
+// the last good page on screen and lays the error over it.
+package serve
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/fsnotify/fsnotify"
+)
+
+// Build renders the page into a fresh directory and returns the page's path.
+// It also returns the directories whose changes call for a rebuild.
+type Build func() (page string, watch []string, err error)
+
+// ReloadScript is appended to a served page: it listens for the server's
+// events. "builderror" rather than "error", which EventSource already uses
+// for its own connection errors.
+const ReloadScript = `<script>
+(() => {
+  const es = new EventSource("/_mdlive/events");
+  es.addEventListener("reload", () => location.reload());
+  es.addEventListener("builderror", (e) => {
+    let d = document.getElementById("mdlive-error");
+    if (!d) {
+      d = document.createElement("pre");
+      d.id = "mdlive-error";
+      d.style.cssText = "position:fixed;left:1rem;right:1rem;bottom:1rem;max-height:45vh;overflow:auto;z-index:9999;" +
+        "margin:0;background:#2b0d0d;color:#ffd7d7;padding:1rem;border:2px solid #e5484d;border-radius:8px;" +
+        "font:13px/1.45 ui-monospace,monospace;white-space:pre-wrap";
+      document.body.appendChild(d);
+    }
+    d.textContent = "mdlive: the last save did not build; this is the last good page.\n\n" + JSON.parse(e.data);
+  });
+})();
+</script>
+`
+
+// Server holds the current page and the browsers listening for changes.
+type Server struct {
+	build  Build
+	source string // the source's directory: pictures the page links
+	logf   func(string, ...any)
+
+	mu      sync.Mutex
+	page    string // path of the last good page
+	clients map[chan event]bool
+}
+
+type event struct{ name, data string }
+
+// New builds once; a first build that fails is returned as an error, since
+// there is no good page to keep on screen.
+func New(build Build, source string, logf func(string, ...any)) (*Server, []string, error) {
+	s := &Server{build: build, source: source, logf: logf, clients: map[chan event]bool{}}
+	page, watch, err := build()
+	if err != nil {
+		return nil, nil, err
+	}
+	s.page = page
+	return s, watch, nil
+}
+
+// Listen binds addr ("127.0.0.1:0" picks a free port) and returns the URL.
+func (s *Server) Listen(ctx context.Context, addr string) (string, error) {
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return "", err
+	}
+	srv := &http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		<-ctx.Done()
+		shut, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(shut)
+	}()
+	go func() { _ = srv.Serve(ln) }()
+	host, port, _ := net.SplitHostPort(ln.Addr().String())
+	if host == "0.0.0.0" || host == "::" {
+		host = "localhost"
+	}
+	return fmt.Sprintf("http://%s/", net.JoinHostPort(host, port)), nil
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/_mdlive/events" {
+		s.events(w, r)
+		return
+	}
+	s.mu.Lock()
+	page := s.page
+	s.mu.Unlock()
+	w.Header().Set("Cache-Control", "no-store")
+	if r.URL.Path == "/" || r.URL.Path == "/index.html" {
+		http.ServeFile(w, r, page)
+		return
+	}
+	// The page's own assets first, then what the author linked beside the
+	// source. Path.Clean on a rooted path cannot climb out of either.
+	rel := filepath.FromSlash(filepath.Clean(r.URL.Path))
+	for _, root := range []string{filepath.Dir(page), s.source} {
+		p := filepath.Join(root, rel)
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			http.ServeFile(w, r, p)
+			return
+		}
+	}
+	http.NotFound(w, r)
+}
+
+func (s *Server) events(w http.ResponseWriter, r *http.Request) {
+	fl, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	ch := make(chan event, 4)
+	s.mu.Lock()
+	s.clients[ch] = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.clients, ch)
+		s.mu.Unlock()
+	}()
+	fmt.Fprint(w, ": connected\n\n")
+	fl.Flush()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case e := <-ch:
+			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", e.name, e.data)
+			fl.Flush()
+		}
+	}
+}
+
+func (s *Server) broadcast(e event) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for ch := range s.clients {
+		select {
+		case ch <- e:
+		default: // a stalled browser misses one event, not the server
+		}
+	}
+}
+
+// Debounce is how long the tree must stay quiet before a rebuild: one save is
+// a burst of events (create, write, chmod, rename).
+const Debounce = 300 * time.Millisecond
+
+// Watch rebuilds on every change under dirs until ctx ends. It watches
+// directories, not files: editors save by writing a temporary and renaming
+// it over the original, which drops a watch held on the file.
+func (s *Server) Watch(ctx context.Context, dirs []string) error {
+	w, err := fsnotify.NewWatcher()
+	if err != nil {
+		return err
+	}
+	defer w.Close()
+	watched := map[string]bool{}
+	add := func(ds []string) {
+		for _, d := range ds {
+			if d != "" && !watched[d] {
+				if err := w.Add(d); err == nil {
+					watched[d] = true
+				}
+			}
+		}
+	}
+	add(dirs)
+	var timer <-chan time.Time
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case ev := <-w.Events:
+			if ignored(ev.Name) {
+				continue
+			}
+			timer = time.After(Debounce)
+		case err := <-w.Errors:
+			s.logf("watch: %v", err)
+		case <-timer:
+			timer = nil
+			start := time.Now()
+			page, more, err := s.build()
+			stamp := start.Format("15:04:05")
+			if err != nil {
+				s.logf("%s  build failed, last good page kept:\n%v", stamp, err)
+				data, _ := json.Marshal(err.Error())
+				s.broadcast(event{"builderror", string(data)})
+				continue
+			}
+			s.mu.Lock()
+			old := s.page
+			s.page = page
+			s.mu.Unlock()
+			if filepath.Dir(old) != filepath.Dir(page) {
+				_ = os.RemoveAll(filepath.Dir(old))
+			}
+			add(more)
+			s.logf("%s  rebuilt in %.1fs", stamp, time.Since(start).Seconds())
+			s.broadcast(event{"reload", "{}"})
+		}
+	}
+}
+
+// inputs are the kinds of file a page can be made of. Anything else beside
+// the source — a log, the built .html, an editor's swap file — is not, and a
+// log written on every rebuild rebuilt the page in a loop.
+var inputs = map[string]bool{
+	".md": true, ".markdown": true, ".yaml": true, ".yml": true, ".json": true,
+	".csv": true, ".tsv": true, ".d2": true, ".mmd": true,
+	".svg": true, ".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true,
+}
+
+// ignored is a file whose change cannot change the page.
+func ignored(path string) bool {
+	b := filepath.Base(path)
+	if strings.HasPrefix(b, ".") || strings.HasSuffix(b, "~") {
+		return true
+	}
+	return !inputs[strings.ToLower(filepath.Ext(b))]
+}

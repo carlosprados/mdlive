@@ -1,0 +1,7 @@
+/mdlive
+/dist/
+# Handoffs and working notes from other sessions quote client documents.
+/docs/
+*.html
+!/internal/**/*.html
+.quarto/
