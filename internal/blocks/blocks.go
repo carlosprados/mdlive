@@ -34,6 +34,7 @@ type Result struct {
 	Charts int
 	// Refs are the files the blocks read, absolute: serve watches them.
 	Refs []string
+	lang string
 }
 
 var (
@@ -68,9 +69,9 @@ func (b block) String() string {
 }
 
 // Expand replaces every block in body. dir is the source's directory, what a
-// relative path in it means.
-func Expand(body []byte, dir string) (*Result, error) {
-	r := &Result{}
+// relative path in it means; lang is the page's language.
+func Expand(body []byte, dir, lang string) (*Result, error) {
+	r := &Result{lang: lang}
 	var out bytes.Buffer
 	lines := strings.SplitAfter(string(body), "\n")
 	heading := ""
@@ -182,6 +183,9 @@ func (r *Result) chart(raw []byte, isYAML bool, dir string, b block) (string, er
 		return "", fmt.Errorf("%s: the spec is empty", b)
 	}
 	if err := r.inline(spec, dir, b); err != nil {
+		return "", err
+	}
+	if err := timeless(spec, r.lang, b); err != nil {
 		return "", err
 	}
 	fit(spec)

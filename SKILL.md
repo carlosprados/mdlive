@@ -45,8 +45,8 @@ mdbrand: {brand: amplia}   # or mdlive: {brand: amplia}; mdlive's wins
 Texto, listas, tablas Markdown, imágenes relativas al fichero, código.
 ```
 
-- `lang` sets the page's language (hyphenation; chart number and date formats
-  come next). Set it: `es` for Spanish.
+- `lang` sets the page's language (hyphenation, and number and date formats
+  on charts). Set it: `es` for Spanish.
 - Pictures are found beside the source; keep them in the source's folder.
 - The brand: `--brand` > front matter > `~/.config/mdlive/config.yaml`
   (`brand:`), else mdbrand's configuration. Bundles are mdbrand's own, found in
@@ -120,6 +120,10 @@ syntax is mdbrand's, so the same source makes the PDF figure:
   transparent points so every value is a target. Write `tooltip` to choose
   the fields or their `format`. A `rect` mark (a heatmap) needs its own
   `"tooltip": true`: rect is left out because a selection brush is one.
+- **Numbers and dates in the page's `lang`**: `1.250,5`, `febrero`, `1 ene
+  2026` for `es`; tables for es, ca, de, fr, it, nl, da, pt, and numbers for gl
+  and eu. A chart with dates in a language with no month names (gl, eu…) stops
+  the build: write the axis labels yourself (`labelExpr`, or a nominal field).
 - **The brand fills what the spec leaves unset**: series colours
   (`figures.palette`, else primary and link, then hues turned from the
   primary, each held to 3:1 on the theme's ground and 30° apart), axis and
@@ -127,8 +131,7 @@ syntax is mdbrand's, so the same source makes the PDF figure:
   `config` or `color` in the spec wins. Each chart is drawn again in the other
   theme's colours when the reader switches.
 
-Still being built: charts in the page's language (axes now print `2,000`
-and `February`), D2 and Mermaid diagrams, searchable
+Still being built: D2 and Mermaid diagrams, searchable
 tables, KPI cards, 3D plots and the automatic browser check. Until a block
 exists, do **not** paste raw HTML or `<script>` into the source to get one:
 it bypasses the brand, the dark theme and the offline guarantee. Say it is not

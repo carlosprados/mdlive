@@ -22,7 +22,7 @@ func write(t *testing.T, dir, name, body string) {
 // author shows, and drawing it would replace the example with a chart.
 func TestExamplesStayText(t *testing.T) {
 	body := "````markdown\n```vegalite\n{\"mark\": \"bar\"}\n```\n````\n\nSee `![x](a.vl.json)`.\n"
-	r, err := Expand([]byte(body), t.TempDir())
+	r, err := Expand([]byte(body), t.TempDir(), "es")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestFenceAndLinkBecomeFigures(t *testing.T) {
 	write(t, dir, "c/x.vl.json", `{"data": {"url": "../d.csv"}, "mark": "bar"}`)
 	write(t, dir, "d.csv", "a,b\nx,1\n")
 	body := "# Ventas\n\n```vegalite caption=\"Uno\"\n{\"data\": {\"values\": [{\"a\": 1}]}, \"mark\": \"bar\"}\n```\n\nTexto ![Dos](c/x.vl.json) fin.\n"
-	r, err := Expand([]byte(body), dir)
+	r, err := Expand([]byte(body), dir, "es")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,10 +81,37 @@ func TestStops(t *testing.T) {
 			if c.csv != "" {
 				write(t, dir, "d.csv", c.csv)
 			}
-			_, err := Expand([]byte("## Sección\n\n```vegalite\n"+c.spec+"\n```\n"), dir)
+			_, err := Expand([]byte("## Sección\n\n```vegalite\n"+c.spec+"\n```\n"), dir, "es")
 			if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), `under "Sección"`) {
 				t.Fatalf("want an error naming the block and %q, got %v", c.want, err)
 			}
 		})
+	}
+}
+
+// A dated chart in a language with no month names would print English ones
+// on the page; one without dates, or in a language with a table, must pass.
+func TestTimeless(t *testing.T) {
+	dated := "## S\n\n```vegalite\n{\"data\": {\"values\": [{\"d\": \"2026-01-01\"}]}, \"mark\": \"point\", \"encoding\": {\"x\": {\"field\": \"d\", \"type\": \"temporal\"}}}\n```\n"
+	plain := "```vegalite\n{\"data\": {\"values\": [{\"n\": 1}]}, \"mark\": \"bar\"}\n```\n"
+	for _, c := range []struct {
+		body, lang string
+		stops      bool
+	}{{dated, "gl", true}, {dated, "es", false}, {dated, "fr-FR", false}, {dated, "en", false}, {plain, "gl", false}} {
+		_, err := Expand([]byte(c.body), t.TempDir(), c.lang)
+		if (err != nil) != c.stops {
+			t.Errorf("lang %q: stops=%v, err %v", c.lang, c.stops, err)
+		}
+	}
+}
+
+func TestLocaleConfig(t *testing.T) {
+	es := localeConfig("es-ES")["locale"].(map[string]any)
+	n := es["number"].(map[string]any)
+	if n["thousands"] != "." || n["decimal"] != "," || es["time"] == nil {
+		t.Errorf("Spanish locale wrong: %v", es)
+	}
+	if len(localeConfig("en")) != 0 {
+		t.Error("English must keep Vega's own formats")
 	}
 }
