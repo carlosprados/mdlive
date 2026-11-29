@@ -4,6 +4,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"github.com/carlosprados/mdlive/internal/data"
 	"strings"
 )
 
@@ -12,21 +13,9 @@ import (
 // reaches it, so the locale travels with each theme's config. The tables
 // are mdbrand's (its invariant 20), so a chart reads the same in the PDF.
 
-// separators are the thousands and decimal marks of lang; an unknown
-// language gets no thousands mark rather than a wrong one.
-func separators(lang string) (thousands, decimal string) {
-	switch base(lang) {
-	case "en":
-		return ",", "."
-	case "es", "ca", "gl", "eu", "pt", "it", "de", "nl", "da":
-		return ".", ","
-	case "fr":
-		// A no-break space, as d3's fr-FR has it: a plain one would let a
-		// line break inside 10 000.
-		return " ", ","
-	}
-	return "", "."
-}
+// separators are lang's thousands and decimal marks: the data tables'
+// own, so a chart and a table on one page print a number alike.
+func separators(lang string) (thousands, decimal string) { return data.Separators(lang) }
 
 func base(lang string) string {
 	return strings.ToLower(strings.SplitN(lang, "-", 2)[0])

@@ -49,7 +49,7 @@ func (r *Result) inlineData(d map[string]any, dir string, b block) error {
 	}
 	u, ok := d["url"].(string)
 	if !ok {
-		return nil
+		return r.inlineNamed(d, b)
 	}
 	if schemeRe.MatchString(u) && !strings.HasPrefix(u, "file:") || strings.HasPrefix(u, "//") {
 		return fmt.Errorf("%s: data url %q is remote: the page must open offline, so download it into data/ and point the url at the file", b, u)
@@ -202,4 +202,37 @@ func readJSON(raw []byte, format map[string]any) ([]any, error) {
 		return nil, errors.New("is not an array of rows: point format.property at the array")
 	}
 	return rows, nil
+}
+
+// inlineNamed fills a Vega-Lite "data": {"name": …} from the source's data
+// files, the rows a ```table of the same name shows: mdbrand's syntax. Left
+// as it is, Vega waits for data nobody supplies and draws empty axes. A name
+// the spec declares in "datasets" is its own.
+func (r *Result) inlineNamed(d map[string]any, b block) error {
+	n, ok := d["name"].(string)
+	if !ok || r.own[n] {
+		return nil
+	}
+	for _, k := range []string{"values", "sequence", "graticule", "sphere"} {
+		if _, ok := d[k]; ok {
+			return nil
+		}
+	}
+	if r.named == nil {
+		return fmt.Errorf("%s names its data %q, which only the source's data files can supply", b, n)
+	}
+	recs, err := r.named(n)
+	if err != nil {
+		return fmt.Errorf("%s: %w", b, err)
+	}
+	if len(recs) == 0 {
+		return fmt.Errorf("%s: data %q has no rows: the chart would be empty", b, n)
+	}
+	rows := make([]any, len(recs))
+	for i, rec := range recs {
+		rows[i] = rec
+	}
+	delete(d, "name")
+	d["values"] = rows
+	return nil
 }

@@ -34,6 +34,11 @@ vendor:
         cp "$t/$name/package/$dist/$name.min.js" "$v/$name-$ver.min.js"
         cp "$t/$name/package/LICENSE" "$v/licenses/$name.txt"
     done
+    # VanJS ships only as an ES module: wrapped into a classic script that
+    # sets window.van, it inlines and runs from file:// like the others.
+    (cd "$t" && npm pack vanjs-core@1.6.2 --silent >/dev/null && mkdir van && tar xzf vanjs-core-1.6.2.tgz -C van)
+    { echo '(() => {'; sed 's/^export default {/window.van = {/' "$t/van/package/src/van.js"; echo '})();'; } > "$v/van-1.6.2.js"
+    cp "$t/van/package/LICENSE" "$v/licenses/van.txt"
     (cd "$v" && sha256sum *.js > SHA256SUMS && cat SHA256SUMS)
 
 # Every page in testdata/traps must fail, with the message its first line
@@ -50,7 +55,7 @@ traps: build
         fi
     done
     for f in testdata/traps/*.md; do
-        want=$(sed -n '1s/^<!-- expect: \(.*\) -->$/\1/p' "$f")
+        want=$(sed -n 's/^<!-- expect: \(.*\) -->$/\1/p' "$f" | head -1)
         if out=$(./mdlive build "$f" --brand none -o /dev/null 2>&1); then
             echo "FAIL $f built; it must stop"; fail=1
         elif ! grep -qF -- "$want" <<<"$out"; then
