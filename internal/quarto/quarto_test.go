@@ -16,9 +16,9 @@ func TestPageMeta(t *testing.T) {
 		want    []string
 		mustNot []string
 	}{
-		{map[string]any{"date": "29 de noviembre de 2026 (rev. 3)"}, []string{"mdlive-date: 29 de noviembre", "- quarto\n", "- date.lua"}, []string{"\ndate:"}},
-		{map[string]any{"date": "2026-11-29"}, []string{"date: \"2026-11-29\""}, []string{"mdlive-date", "date.lua"}},
-		{map[string]any{"date": "today"}, []string{"date: today"}, []string{"date.lua"}},
+		{map[string]any{"date": "29 de noviembre de 2026 (rev. 3)"}, []string{"mdlive-date: 29 de noviembre", "- quarto\n", "- mdlive.lua"}, []string{"\ndate:"}},
+		{map[string]any{"date": "2026-11-29"}, []string{"date: \"2026-11-29\""}, []string{"mdlive-date"}},
+		{map[string]any{"date": "today"}, []string{"date: today", "- mdlive.lua"}, []string{"mdlive-date"}},
 		{map[string]any{"numbersections": true}, []string{"number-sections: true"}, []string{"numbersections"}},
 	} {
 		q, err := page(Options{Doc: &doc.Doc{Path: "x.md", Meta: c.meta}})

@@ -98,7 +98,7 @@ func Render(o Options) (string, error) {
 	if err := os.WriteFile(filepath.Join(o.Work, "head.html"), []byte(head), 0o644); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(o.Work, "date.lua"), []byte(dateFilter), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(o.Work, "mdlive.lua"), []byte(luaFilter), 0o644); err != nil {
 		return "", err
 	}
 	qmd, err := page(o)
@@ -128,6 +128,9 @@ func page(o Options) ([]byte, error) {
 		"embed-resources": o.Mode == Send,
 		// Pictures the author links are beside the source, not here.
 		"resource-path": []string{".", filepath.Dir(absPath(o.Doc.Path))},
+		// Highlighting with a light and a dark variant, both held to
+		// contrast: the default drew pale tokens on the dark theme's code.
+		"highlight-style": "a11y",
 		// The faces, once, whatever the theme (see package fonts), and the
 		// libraries the blocks need.
 		"include-in-header": "head.html",
@@ -161,8 +164,8 @@ func page(o Options) ([]byte, error) {
 	if d, ok := meta["date"].(string); ok && !quartoDate(d) {
 		meta["mdlive-date"] = d
 		delete(meta, "date")
-		meta["filters"] = append(filters(meta), "date.lua")
 	}
+	meta["filters"] = append(filters(meta), "mdlive.lua")
 	front, err := yaml.Marshal(meta)
 	if err != nil {
 		return nil, err
@@ -214,6 +217,11 @@ func brandFile(b brand.Brand, p theme.Palette, logo string) map[string]any {
 				"color":            theme.Reach(p.Foreground, codeBg, theme.Text),
 				"background-color": codeBg,
 			},
+			// And code blocks a light grey box under pale words: 1.6:1.
+			"monospace-block": map[string]any{
+				"color":            theme.Reach(p.Foreground, codeBg, theme.Text),
+				"background-color": codeBg,
+			},
 		},
 	}
 	if logo != "" {
@@ -235,8 +243,11 @@ func accents(light, dark theme.Palette) string {
 		if theme.Contrast(p.Primary, p.Background) >= theme.Text {
 			words = p.Primary
 		}
-		return fmt.Sprintf("--mdlive-brand: %s; --mdlive-brand-rule: %s;",
-			words, theme.Reach(p.Primary, p.Background, theme.Graphics))
+		// Quarto greys secondary words (the contents, the title block's
+		// labels) to 2:1 on white; a quieter grey that still reads.
+		muted := theme.Reach(theme.Mix(p.Foreground, p.Background, 0.75), p.Background, theme.Text)
+		return fmt.Sprintf("--mdlive-brand: %s; --mdlive-brand-rule: %s; --mdlive-muted: %s;",
+			words, theme.Reach(p.Primary, p.Background, theme.Graphics), muted)
 	}
 	return fmt.Sprintf(`:root, body.quarto-light { %s }
 body.quarto-dark { %s }
@@ -250,6 +261,11 @@ body.quarto-dark { %s }
   transition: none;
 }
 main h2, #title-block-header { border-bottom-color: var(--mdlive-brand-rule); }
+/* Quarto also fades these with opacity, under the colour, and eases the
+   contents' colour over a switch of theme, so it lagged a theme behind. */
+#TOC a, nav[role=doc-toc] a, #toc-title { color: var(--mdlive-muted); transition: none; }
+body #title-block-header.quarto-title-block.default .quarto-title-meta-heading { color: var(--mdlive-muted); opacity: 1; }
+.mdlive-table { overflow-x: auto; }
 `, vars(light), vars(dark))
 }
 
@@ -308,10 +324,17 @@ func filters(meta map[string]any) []any {
 	return append(out, "quarto")
 }
 
-// dateFilter puts back the date Quarto could not parse.
-const dateFilter = `function Meta(m)
+// luaFilter runs after Quarto's own filters. Meta puts back the date Quarto
+// could not parse. Table wraps each table in a box that scrolls sideways: a
+// table of four text columns was wider than a phone, and the whole page
+// scrolled sideways with it.
+const luaFilter = `function Meta(m)
   if m["mdlive-date"] then m.date = m["mdlive-date"] end
   return m
+end
+
+function Table(t)
+  return pandoc.Div({t}, pandoc.Attr("", {"mdlive-table"}))
 end
 `
 
