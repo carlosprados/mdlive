@@ -80,7 +80,7 @@ func Render(o Options) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	head := "<style>\n" + faces + "</style>\n"
+	head := "<style>\n" + faces + accents(light, dark) + "</style>\n"
 	if len(o.Libraries) > 0 {
 		tags, err := assets.Write(o.Work, o.Libraries)
 		if err != nil {
@@ -211,6 +211,37 @@ func brandFile(b brand.Brand, p theme.Palette, logo string) map[string]any {
 		out["logo"] = map[string]any{"medium": logo}
 	}
 	return out
+}
+
+// accents puts the brand on the page itself. Quarto colours only links
+// from the brand, so a page read as the link colour — Amplía's blue, chosen
+// for links on paper — and the orange appeared in the figures alone. The
+// marks a reader scans for (section numbers, the title, captions, the
+// active entry of the contents, the rule under a section) take the brand's
+// word colour: the primary where it reads at 4.5:1 on that theme's ground,
+// else the accent, already held to 4.5:1.
+func accents(light, dark theme.Palette) string {
+	vars := func(p theme.Palette) string {
+		words := p.Accent
+		if theme.Contrast(p.Primary, p.Background) >= theme.Text {
+			words = p.Primary
+		}
+		return fmt.Sprintf("--mdlive-brand: %s; --mdlive-brand-rule: %s;",
+			words, theme.Reach(p.Primary, p.Background, theme.Graphics))
+	}
+	return fmt.Sprintf(`:root, body.quarto-light { %s }
+body.quarto-dark { %s }
+.header-section-number, #title-block-header .title, caption, figcaption,
+.figure-caption, .table-caption { color: var(--mdlive-brand); }
+#TOC .nav-link.active, nav[role=doc-toc] a.active, #TOC a.active,
+.sidebar nav[role=doc-toc] ul > li > a.active,
+.sidebar nav[role=doc-toc] ul > li > ul > li > a.active {
+  /* Quarto sets the link colour here with !important. */
+  color: var(--mdlive-brand) !important; border-left-color: var(--mdlive-brand);
+  transition: none;
+}
+main h2, #title-block-header { border-bottom-color: var(--mdlive-brand-rule); }
+`, vars(light), vars(dark))
 }
 
 // pageFaces are the weights the page sets: body regular and semibold with

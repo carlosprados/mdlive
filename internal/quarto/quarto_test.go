@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/carlosprados/mdlive/internal/doc"
+	"github.com/carlosprados/mdlive/internal/theme"
 )
 
 // A free-text date printed "Invalid Date" and numbersections left the page
@@ -34,5 +35,21 @@ func TestPageMeta(t *testing.T) {
 				t.Errorf("%v: unexpected %q in\n%s", c.meta, w, q)
 			}
 		}
+	}
+}
+
+// The brand's word colour must read at 4.5:1 on each theme's ground: Amplía's
+// orange does on dark and not on white, where the accent takes its place.
+func TestAccents(t *testing.T) {
+	light, dark, err := theme.Derive(theme.Brand{Primary: "#F68E1B", Text: "#5D6266", Rule: "#C8CCCE", Link: "#1565C0", Accent: "#B35A00"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := accents(light, dark)
+	if !strings.Contains(css, "body.quarto-dark { --mdlive-brand: #F68E1B;") {
+		t.Errorf("dark should take the primary, which reads there:\n%s", css)
+	}
+	if !strings.Contains(css, "body.quarto-light { --mdlive-brand: #B35A00;") {
+		t.Errorf("light should take the accent, the primary is 2.2:1 on white:\n%s", css)
 	}
 }
