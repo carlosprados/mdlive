@@ -1,6 +1,7 @@
 package blocks
 
 import (
+	"github.com/carlosprados/mdlive/internal/theme"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,8 +22,8 @@ func write(t *testing.T, dir, name, body string) {
 // An example of a chart — in a longer fence or a code span — is text the
 // author shows, and drawing it would replace the example with a chart.
 func TestExamplesStayText(t *testing.T) {
-	body := "````markdown\n```vegalite\n{\"mark\": \"bar\"}\n```\n````\n\nSee `![x](a.vl.json)`.\n"
-	r, err := Expand([]byte(body), t.TempDir(), "es")
+	body := "````markdown\n```vegalite\n{\"mark\": \"bar\"}\n```\n```d2\na -> b\n```\n````\n\nSee `![x](a.vl.json)` and `![y](b.d2)`.\n"
+	r, err := Expand([]byte(body), t.TempDir(), "es", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +37,7 @@ func TestFenceAndLinkBecomeFigures(t *testing.T) {
 	write(t, dir, "c/x.vl.json", `{"data": {"url": "../d.csv"}, "mark": "bar"}`)
 	write(t, dir, "d.csv", "a,b\nx,1\n")
 	body := "# Ventas\n\n```vegalite caption=\"Uno\"\n{\"data\": {\"values\": [{\"a\": 1}]}, \"mark\": \"bar\"}\n```\n\nTexto ![Dos](c/x.vl.json) fin.\n"
-	r, err := Expand([]byte(body), dir, "es")
+	r, err := Expand([]byte(body), dir, "es", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +82,7 @@ func TestStops(t *testing.T) {
 			if c.csv != "" {
 				write(t, dir, "d.csv", c.csv)
 			}
-			_, err := Expand([]byte("## Sección\n\n```vegalite\n"+c.spec+"\n```\n"), dir, "es")
+			_, err := Expand([]byte("## Sección\n\n```vegalite\n"+c.spec+"\n```\n"), dir, "es", nil)
 			if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), `under "Sección"`) {
 				t.Fatalf("want an error naming the block and %q, got %v", c.want, err)
 			}
@@ -98,7 +99,7 @@ func TestTimeless(t *testing.T) {
 		body, lang string
 		stops      bool
 	}{{dated, "gl", true}, {dated, "es", false}, {dated, "fr-FR", false}, {dated, "en", false}, {plain, "gl", false}} {
-		_, err := Expand([]byte(c.body), t.TempDir(), c.lang)
+		_, err := Expand([]byte(c.body), t.TempDir(), c.lang, nil)
 		if (err != nil) != c.stops {
 			t.Errorf("lang %q: stops=%v, err %v", c.lang, c.stops, err)
 		}
@@ -113,5 +114,38 @@ func TestLocaleConfig(t *testing.T) {
 	}
 	if len(localeConfig("en")) != 0 {
 		t.Error("English must keep Vega's own formats")
+	}
+}
+
+// Every d2 fill must carry the theme's text at 4.5:1, in both themes: the
+// dark theme's queue was grey words on grey.
+func TestD2ShadesRead(t *testing.T) {
+	light, dark, err := theme.Derive(theme.Brand{Primary: "#F68E1B", Text: "#5D6266", Rule: "#C8CCCE", Link: "#1565C0", Accent: "#B35A00"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []theme.Palette{light, dark} {
+		s := d2Shades(p, p.Link)
+		for _, k := range []string{"N5", "N6", "N7", "B4", "B5", "B6", "AA4", "AA5", "AB4", "AB5"} {
+			if r := theme.Contrast(p.Foreground, s[k]); r < theme.Text {
+				t.Errorf("%s ground: text on %s (%s) is %.2f:1", p.Background, k, s[k], r)
+			}
+		}
+	}
+}
+
+// A diagram wider than the column is shrunk with its labels; under the floor
+// it must stop, naming the downward layout first when it runs sideways.
+func TestLegible(t *testing.T) {
+	svg := func(w string) string {
+		return `<svg class="d2-1 d2-svg" width="` + w + `" height="300"><text style="font-size:16px">a</text><text style="font-size:28px">b</text>`
+	}
+	b := block{kind: "diagram", n: 1}
+	if err := legible(svg("1000"), "a -> b", b); err != nil {
+		t.Errorf("16 px shrunk to 12.8 px must pass: %v", err)
+	}
+	err := legible(svg("1545"), "direction: right\na -> b", b)
+	if err == nil || !strings.Contains(err.Error(), "8.3 px") || !strings.Contains(err.Error(), "1. lay it out downwards") {
+		t.Errorf("want a stop at 8.3 px naming direction: down first, got %v", err)
 	}
 }

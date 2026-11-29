@@ -91,6 +91,9 @@ func Render(o Options) (string, error) {
 	if err := os.WriteFile(filepath.Join(o.Work, "head.html"), []byte(head), 0o644); err != nil {
 		return "", err
 	}
+	if err := os.WriteFile(filepath.Join(o.Work, "date.lua"), []byte(dateFilter), 0o644); err != nil {
+		return "", err
+	}
 	qmd, err := page(o)
 	if err != nil {
 		return "", err
@@ -135,6 +138,22 @@ func page(o Options) ([]byte, error) {
 		}
 	}
 	meta["format"] = map[string]any{"html": html}
+	// mdbrand's documents say numbersections, pandoc's name; Quarto reads
+	// only number-sections, and the page came out unnumbered.
+	if v, ok := meta["numbersections"]; ok {
+		if _, set := meta["number-sections"]; !set {
+			meta["number-sections"] = v
+		}
+		delete(meta, "numbersections")
+	}
+	// Quarto parses date and prints "Invalid Date" for anything that is not
+	// a date it knows ("29 de noviembre de 2026 (rev. 3)"), exit 0. Such a
+	// date is kept aside and put back by a filter that runs after Quarto's.
+	if d, ok := meta["date"].(string); ok && !quartoDate(d) {
+		meta["mdlive-date"] = d
+		delete(meta, "date")
+		meta["filters"] = append(filters(meta), "date.lua")
+	}
 	front, err := yaml.Marshal(meta)
 	if err != nil {
 		return nil, err
@@ -225,6 +244,36 @@ func pageFaces(b brand.Brand) []fonts.Face {
 	}
 	return out
 }
+
+var isoDateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}([T ][0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?$`)
+
+// quartoDate reports whether Quarto parses d as a date.
+func quartoDate(d string) bool {
+	d = strings.TrimSpace(d)
+	return d == "today" || d == "now" || d == "last-modified" || isoDateRe.MatchString(d)
+}
+
+// filters is the document's filter list with Quarto's own first, so that a
+// filter mdlive adds runs after it.
+func filters(meta map[string]any) []any {
+	var out []any
+	if l, ok := meta["filters"].([]any); ok {
+		out = l
+	}
+	for _, f := range out {
+		if f == "quarto" {
+			return out
+		}
+	}
+	return append(out, "quarto")
+}
+
+// dateFilter puts back the date Quarto could not parse.
+const dateFilter = `function Meta(m)
+  if m["mdlive-date"] then m.date = m["mdlive-date"] end
+  return m
+end
+`
 
 var quartoVersionRe = regexp.MustCompile(`^(\d+)\.(\d+)`)
 
