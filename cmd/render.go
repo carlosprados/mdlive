@@ -13,7 +13,8 @@ import (
 // render expands the blocks and renders the page. It returns the page and the
 // directories of every file the blocks read, which serve watches.
 func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string) (string, []string, error) {
-	r, err := blocks.Expand(d.Body, filepath.Dir(abs(d.Path)))
+	lang, _ := d.Meta["lang"].(string)
+	r, err := blocks.Expand(d.Body, filepath.Dir(abs(d.Path)), lang)
 	if err != nil {
 		return "", nil, err
 	}
@@ -27,7 +28,7 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string)
 		page.Body = r.Body
 		o.Doc = &page
 		o.Libraries = assets.Vega
-		cfg, err := blocks.Theme(b)
+		cfg, err := blocks.Theme(b, lang)
 		if err != nil {
 			return "", nil, err
 		}

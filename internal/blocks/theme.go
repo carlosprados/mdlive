@@ -13,7 +13,7 @@ import (
 // reads. vega-embed hands it to Vega-Lite as the default config, under the
 // spec's own: the brand fills only what the author left unset, at any depth
 // (mdbrand's invariant 21), and the spec itself is never rewritten.
-func Theme(b brand.Brand) (string, error) {
+func Theme(b brand.Brand, lang string) (string, error) {
 	light, dark, err := theme.Derive(theme.Brand{
 		Primary: b.Primary, Text: b.Text, Rule: b.Rule, Link: b.Link, Accent: b.Accent,
 	})
@@ -26,9 +26,10 @@ func Theme(b brand.Brand) (string, error) {
 		// often the primary darkened — series a reader cannot tell apart.
 		series = []string{b.Primary, b.Link}
 	}
+	loc := localeConfig(lang)
 	js, err := json.Marshal(map[string]any{
-		"light": vegaConfig(light, series, b.Body),
-		"dark":  vegaConfig(dark, series, b.Body),
+		"light": merge(vegaConfig(light, series, b.Body), loc),
+		"dark":  merge(vegaConfig(dark, series, b.Body), loc),
 	})
 	if err != nil {
 		return "", err
