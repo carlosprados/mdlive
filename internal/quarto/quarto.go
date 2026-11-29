@@ -71,6 +71,13 @@ func Render(o Options) (string, error) {
 			return "", err
 		}
 	}
+	logoTag, err := logoHTML(o.Brand.Logo)
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(o.Work, "before-body.html"), []byte(logoTag), 0o644); err != nil {
+		return "", err
+	}
 	if o.AfterBody != "" {
 		if err := os.WriteFile(filepath.Join(o.Work, "after-body.html"), []byte(o.AfterBody), 0o644); err != nil {
 			return "", err
@@ -124,6 +131,8 @@ func page(o Options) ([]byte, error) {
 		// The faces, once, whatever the theme (see package fonts), and the
 		// libraries the blocks need.
 		"include-in-header": "head.html",
+		// The logo, above the title: see logo.go.
+		"include-before-body": "before-body.html",
 	}
 	if o.AfterBody != "" {
 		html["include-after-body"] = "after-body.html"
