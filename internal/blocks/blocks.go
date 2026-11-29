@@ -21,6 +21,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/carlosprados/mdlive/internal/brand"
 )
 
 // ChartScript draws every chart block once the page has loaded.
@@ -34,12 +36,18 @@ type Result struct {
 	Charts int
 	// Refs are the files the blocks read, absolute: serve watches them.
 	Refs []string
-	lang string
+	// Diagrams counts the d2 blocks.
+	Diagrams int
+	// Brand draws the diagrams, which are coloured at build time.
+	Brand  *brand.Brand
+	lang   string
+	styled bool
 }
 
 var (
 	fenceOpenRe = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})\\s*([^\\s`{]*)\\s*\\{?([^\\n]*?)\\}?\\s*$")
 	chartLinkRe = regexp.MustCompile(`!\[([^\]]*)\]\((<[^>\n]+\.(?i:vl\.json|vl\.yaml|vl\.yml)>|[^)\s<]+\.(?i:vl\.json|vl\.yaml|vl\.yml))(?:\s+(?:"[^"]*"|'[^']*'))?\)(\{[^}]*\})?`)
+	d2LinkRe    = regexp.MustCompile(`!\[([^\]]*)\]\((<[^>\n]+\.(?i:d2)>|[^)\s<]+\.(?i:d2))(?:\s+(?:"[^"]*"|'[^']*'))?\)(\{[^}]*\})?`)
 	attrRe      = regexp.MustCompile(`(\w+)\s*=\s*"([^"]*)"|(\w+)\s*=\s*(\S+)`)
 	headingRe   = regexp.MustCompile(`^ {0,3}#{1,6}\s+(.*?)\s*#*\s*$`)
 )
@@ -48,6 +56,7 @@ var chartFences = map[string]bool{"vegalite": true, "vega-lite": true, "vega": t
 
 // block names a block in an error, the way its author finds it.
 type block struct {
+	kind    string // "chart" when empty
 	heading string
 	caption string
 	n       int
@@ -55,7 +64,11 @@ type block struct {
 }
 
 func (b block) String() string {
-	s := fmt.Sprintf("chart %d", b.n)
+	kind := b.kind
+	if kind == "" {
+		kind = "chart"
+	}
+	s := fmt.Sprintf("%s %d", kind, b.n)
 	if b.caption != "" {
 		s += fmt.Sprintf(" %q", b.caption)
 	}
@@ -70,8 +83,8 @@ func (b block) String() string {
 
 // Expand replaces every block in body. dir is the source's directory, what a
 // relative path in it means; lang is the page's language.
-func Expand(body []byte, dir, lang string) (*Result, error) {
-	r := &Result{lang: lang}
+func Expand(body []byte, dir, lang string, b *brand.Brand) (*Result, error) {
+	r := &Result{lang: lang, Brand: b}
 	var out bytes.Buffer
 	lines := strings.SplitAfter(string(body), "\n")
 	heading := ""
@@ -99,6 +112,21 @@ func Expand(body []byte, dir, lang string) (*Result, error) {
 				end = j
 				break
 			}
+		}
+		if info == "d2" {
+			if end == len(lines) {
+				return nil, fmt.Errorf("a d2 fence under %q is never closed: end it with %s", heading, fence)
+			}
+			attrs := parseAttrs(m[3])
+			r.Diagrams++
+			b := block{kind: "diagram", heading: heading, caption: attrs["caption"], n: r.Diagrams}
+			fig, err := r.diagram([]byte(strings.Join(lines[i+1:end], "")), dir, b)
+			if err != nil {
+				return nil, err
+			}
+			out.WriteString(r.d2Style() + fig)
+			i = end
+			continue
 		}
 		if !chartFences[info] {
 			for j := i; j <= end && j < len(lines); j++ {
@@ -157,6 +185,35 @@ func (r *Result) links(line, dir, heading string) (string, error) {
 			// Raw HTML must start a line to stay raw: in a paragraph pandoc
 			// would escape it.
 			return "\n\n" + strings.TrimSpace(fig) + "\n\n"
+		})
+		if err != nil {
+			return "", err
+		}
+	}
+	line = strings.Join(parts, "`")
+	parts = strings.Split(line, "`")
+	for k := 0; k < len(parts); k += 2 {
+		var err error
+		parts[k] = d2LinkRe.ReplaceAllStringFunc(parts[k], func(s string) string {
+			if err != nil {
+				return s
+			}
+			m := d2LinkRe.FindStringSubmatch(s)
+			p := strings.Trim(m[2], "<>")
+			if !filepath.IsAbs(p) {
+				p = filepath.Join(dir, p)
+			}
+			r.Diagrams++
+			b := block{kind: "diagram", heading: heading, caption: m[1], n: r.Diagrams, file: m[2]}
+			raw, e := os.ReadFile(p)
+			if e != nil {
+				err = fmt.Errorf("%s: %w", b, e)
+				return s
+			}
+			r.Refs = append(r.Refs, p)
+			var fig string
+			fig, err = r.diagram(raw, filepath.Dir(p), b)
+			return "\n\n" + r.d2Style() + strings.TrimSpace(fig) + "\n\n"
 		})
 		if err != nil {
 			return "", err

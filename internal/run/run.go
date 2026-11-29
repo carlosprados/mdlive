@@ -42,3 +42,19 @@ func Look(name string) string {
 	}
 	return p
 }
+
+// Pipe runs name with args in dir, feeding it stdin, and returns what it
+// wrote to stdout. stderr goes into the error on failure, and nowhere on
+// success: d2 reports "success" there.
+func Pipe(dir string, stdin []byte, name string, args ...string) ([]byte, error) {
+	c := exec.Command(name, args...)
+	c.Dir = dir
+	c.Stdin = bytes.NewReader(stdin)
+	var out, errb bytes.Buffer
+	c.Stdout = &out
+	c.Stderr = &errb
+	if err := c.Run(); err != nil {
+		return nil, fmt.Errorf("%s: %w\n%s", name, err, strings.TrimSpace(errb.String()))
+	}
+	return out.Bytes(), nil
+}

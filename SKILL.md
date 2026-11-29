@@ -47,6 +47,14 @@ Texto, listas, tablas Markdown, imágenes relativas al fichero, código.
 
 - `lang` sets the page's language (hyphenation, and number and date formats
   on charts). Set it: `es` for Spanish.
+- `toc: true`, `toc-depth`, and `number-sections: true` (or mdbrand's
+  `numbersections: true`) at the top level. Keys inside `mdbrand:` other
+  than `brand` (style, reference, confidential…) are mdbrand's and ignored.
+- `date`: an ISO date (`2026-11-29`) is printed in `lang`
+  ("29 de noviembre de 2026"); free text ("29 de noviembre de 2026 (rev. 3)")
+  is printed as written.
+- `: Caption` under a table captions it; `::: {.keep}` and other mdbrand page
+  controls are accepted and do nothing on a page.
 - Pictures are found beside the source; keep them in the source's folder.
 - The brand: `--brand` > front matter > `~/.config/mdlive/config.yaml`
   (`brand:`), else mdbrand's configuration. Bundles are mdbrand's own, found in
@@ -131,7 +139,34 @@ syntax is mdbrand's, so the same source makes the PDF figure:
   `config` or `color` in the spec wins. Each chart is drawn again in the other
   theme's colours when the reader switches.
 
-Still being built: D2 and Mermaid diagrams, searchable
+## Diagrams: D2
+
+Architecture, flows, sequences and state, rendered at build time into the
+page, once per theme. Same syntax as mdbrand:
+
+````markdown
+```d2 caption="Flujo de una orden"
+direction: down
+api: API { auth: Autenticación; pedidos: Pedidos }
+cola: Cola {shape: queue}
+api.pedidos -> cola: publica
+```
+
+![Despliegue en planta](diagrams/planta.d2)
+````
+
+- Needs `d2` on the PATH (`mdlive doctor`). `@import` resolves against the
+  source's folder (a fence) or the .d2's own (a link).
+- **The brand colours it** in both themes: shapes in tints of the primary,
+  words and strokes in the text colour, every fill held to 4.5:1 under its
+  words. Setting `theme-id` or `theme-overrides` in the .d2 turns that off.
+- **Sizing is the tool's.** A diagram shows at d2's own size, shrunk to the
+  800 px column when wider. If that would take its labels under 11 px the
+  build stops with the fixes in order: `direction: down` for a sideways one,
+  `layout-engine: elk`, fewer or shorter labels, split it. Do not set font
+  sizes to get round it.
+
+Still being built: Mermaid diagrams, searchable
 tables, KPI cards, 3D plots and the automatic browser check. Until a block
 exists, do **not** paste raw HTML or `<script>` into the source to get one:
 it bypasses the brand, the dark theme and the offline guarantee. Say it is not

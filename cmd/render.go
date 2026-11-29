@@ -14,7 +14,7 @@ import (
 // directories of every file the blocks read, which serve watches.
 func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string) (string, []string, error) {
 	lang, _ := d.Meta["lang"].(string)
-	r, err := blocks.Expand(d.Body, filepath.Dir(abs(d.Path)), lang)
+	r, err := blocks.Expand(d.Body, filepath.Dir(abs(d.Path)), lang, &b)
 	if err != nil {
 		return "", nil, err
 	}
@@ -23,10 +23,12 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string)
 		dirs = append(dirs, filepath.Dir(p))
 	}
 	o := quarto.Options{Doc: d, Brand: b, Mode: mode, Work: work, AfterBody: afterBody}
-	if r.Charts > 0 {
+	if r.Charts > 0 || r.Diagrams > 0 {
 		page := *d
 		page.Body = r.Body
 		o.Doc = &page
+	}
+	if r.Charts > 0 {
 		o.Libraries = assets.Vega
 		cfg, err := blocks.Theme(b, lang)
 		if err != nil {

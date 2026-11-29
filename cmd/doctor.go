@@ -22,7 +22,7 @@ func doctorCmd() *cobra.Command {
 			} else {
 				fmt.Fprintf(w, "  ✓ quarto   %s\n", v)
 			}
-			// Needed from the next milestones on: diagrams and the browser check.
+			// Needed by d2 blocks, and later by the browser check.
 			for _, t := range []struct{ name, why, how string }{
 				{"d2", "D2 diagrams", "https://d2lang.com/tour/install"},
 			} {

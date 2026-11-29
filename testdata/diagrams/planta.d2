@@ -1,0 +1,8 @@
+direction: down
+...@nodo
+nube: Plataforma {
+  ingesta: Ingesta
+  modelo: Modelo {shape: cylinder}
+  ingesta -> modelo
+}
+edge.agente -> nube.ingesta: telemetría
