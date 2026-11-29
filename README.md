@@ -4,9 +4,12 @@ Markdown to a branded, interactive HTML page. The sibling of
 [mdbrand](https://github.com/carlosprados/mdbrand): mdbrand makes the PDF,
 mdlive makes the page.
 
-**Status: milestone 1 of 8.** It builds and serves plain Markdown with a
-brand, dark by default with a switch to light. Interactive charts, diagrams,
-tables, 3D and the browser check come next; see [DESIGN.md](DESIGN.md).
+**Status: milestones 1–4 of 8, and tables.** It builds and serves Markdown
+with a brand, dark by default with a switch to light: interactive Vega-Lite
+charts, D2 and Mermaid diagrams, sortable and searchable tables and
+`{{data…}}` values from data files, and every page checked in headless
+Chrome before it is written. KPI cards, 3D and Observable come next; see
+[DESIGN.md](DESIGN.md).
 
 ```sh
 mdlive build report.md                    # report.html: one file, works offline

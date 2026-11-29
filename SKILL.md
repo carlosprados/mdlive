@@ -1,6 +1,6 @@
 ---
 name: mdlive
-description: Turn Markdown into a branded, interactive HTML page with one command — one self-contained .html that opens from disk offline on any machine (to send or attach), or a live page served on this machine and reloaded on every save (to show on a screen). Dark by default with a switch to light, the colours, logo and faces of an mdbrand brand bundle, the dark palette derived to WCAG contrast. Sibling of mdbrand (which makes the PDF from the same source). Use INSTEAD of hand-writing HTML, CSS or JavaScript pages, calling Quarto or pandoc for HTML, or linking libraries from a CDN. Load when asked for a web page, HTML report, página, informe web, interactive or live document, a page to show on a screen or send as one file, or the screen version of a document mdbrand builds as a PDF.
+description: Turn Markdown into a branded, interactive HTML page with one command — one self-contained .html that opens from disk offline on any machine (to send or attach), or a live page served on this machine and reloaded on every save (to show on a screen). Dark by default with a switch to light, the colours, logo and faces of an mdbrand brand bundle, sortable and searchable tables and {{data…}} values from YAML/JSON/CSV files, the dark palette derived to WCAG contrast. Sibling of mdbrand (which makes the PDF from the same source). Use INSTEAD of hand-writing HTML, CSS or JavaScript pages, calling Quarto or pandoc for HTML, or linking libraries from a CDN. Load when asked for a web page, HTML report, página, informe web, interactive or live document, a page to show on a screen or send as one file, or the screen version of a document mdbrand builds as a PDF.
 ---
 
 # mdlive — a branded page from Markdown
@@ -83,7 +83,7 @@ and **stops** on:
 
 | Finding | What to do |
 |---|---|
-| a block that drew nothing, or axes with no marks | the chart's data has rows, and the fields it plots are columns of it |
+| a block that drew nothing, or axes with no marks; a table that did not become sortable (mdlive's defect: report it) | the chart's data has rows, and the fields it plots are columns of it |
 | text under 4.5:1 (3:1 if large) on its ground | a colour written in raw HTML: take it out; if it names code or mdlive, report it |
 | the page wider than the screen | a width written in raw HTML: take it out; a long URL: shorten it or put it in a code block |
 | a request off the page (`https://…`) | download the file beside the source and link it |
@@ -96,6 +96,39 @@ the build warns that the page was not checked; install it.
 
 Tables scroll sideways in their own box on a phone, and so does a chart wider
 than the screen; the page itself never does.
+
+## Tables and data
+
+Every table on the page sorts by any column (click a header: ascending,
+descending, back to the source's order), and one of more than ten rows gets a
+search box. Numbers sort as numbers in the page's `lang` (`1.234,5` in
+Spanish); a last row whose first cell is bold (`**Total**`) stays last, and is
+hidden while a search is on. Nothing to write for it.
+
+Data comes from files, with mdbrand's syntax, so one source makes both the
+PDF and the page. Files in `data/` beside the source (YAML, JSON, CSV, TSV),
+or the roots in `mdlive: {data: …}` (else `mdbrand: {data: …}`):
+
+````markdown
+La flota tiene {{data.flota[GW-05].nodos}} nodos en su pasarela mayor.
+
+```table
+source: flota                 # data/flota.yaml; or rows: [id, id] to pick and order
+where: {region: Norte}        # equality only
+columns: {id: Pasarela, nodos: Nodos, consumo: {label: Consumo, unit: W, decimals: 1}}
+sort: -nodos                  # one field; - descends
+total: [nodos, consumo]       # an exact Total row
+caption: Pasarelas por nodos
+```
+
+![Ventas mensuales](data/ventas.csv)
+````
+
+- Never type a table whose rows are in a data file; never copy a number from
+  one into prose: `{{data.file.key}}`, `{{data.file[id].field}}`.
+- A link to a data file alone on its line is the whole file as a table.
+- A key, id or column that is not there stops the build listing the real ones.
+- A chart reads the same rows with `"data": {"name": "flota"}`.
 
 ## Charts: Vega-Lite
 
@@ -203,8 +236,8 @@ flowchart TD
 - For architecture with containers, prefer D2; Mermaid for sequences, states,
   gantt and quick flows.
 
-Still being built: searchable
-tables, KPI cards, 3D plots. Until a block
+Still being built: KPI cards,
+3D plots. Until a block
 exists, do **not** paste raw HTML or `<script>` into the source to get one:
 it bypasses the brand, the dark theme and the offline guarantee. Say it is not
 available yet, or build the PDF with mdbrand, which already draws D2.
