@@ -5,7 +5,9 @@
 package quarto
 
 import (
+	"encoding/base64"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -111,7 +113,13 @@ func Render(o Options) (string, error) {
 	if _, err := run.Cmd(o.Work, "quarto", "render", Stem+".qmd", "--to", "html"); err != nil {
 		return "", err
 	}
-	return filepath.Join(o.Work, Stem+".html"), nil
+	out := filepath.Join(o.Work, Stem+".html")
+	if o.Mode == Send {
+		if err := rebase(out); err != nil {
+			return "", err
+		}
+	}
+	return out, nil
 }
 
 // page is the .qmd: the author's metadata, then what mdlive decides.
@@ -299,6 +307,32 @@ func pageFaces(b brand.Brand) []fonts.Face {
 		out = append(out, *faces[n])
 	}
 	return out
+}
+
+var cssURIRe = regexp.MustCompile(`href="data:text/css,([^"]*)"`)
+
+// rebase rewrites the page's stylesheets from percent-encoded data URIs,
+// which embed-resources writes at half again the CSS's size, to base64 at a
+// third: the two Bootstrap themes alone were 1.3 MB of a 2.4 MB page. They
+// stay <link>s: Quarto's theme switch finds them by that tag.
+func rebase(path string) error {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var bad error
+	out := cssURIRe.ReplaceAllFunc(raw, func(m []byte) []byte {
+		css, err := url.PathUnescape(string(cssURIRe.FindSubmatch(m)[1]))
+		if err != nil {
+			bad = err
+			return m
+		}
+		return []byte(`href="data:text/css;base64,` + base64.StdEncoding.EncodeToString([]byte(css)) + `"`)
+	})
+	if bad != nil {
+		return nil // leave the page as Quarto wrote it: larger, still whole
+	}
+	return os.WriteFile(path, out, 0o644)
 }
 
 var isoDateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}([T ][0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?$`)

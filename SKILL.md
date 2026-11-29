@@ -129,6 +129,10 @@ syntax is mdbrand's, so the same source makes the PDF figure:
   stripped. These stop the build, naming the chart and its heading: a remote
   URL (download it into `data/`), a missing file, Latin-1 (save as CSV
   UTF-8), a row with a different number of fields, a file with no rows.
+- **Every field the chart plots must be a column of its data**: a typo stops
+  the build with the nearest column ("did you mean"), unless a `transform`
+  makes the field. A plotted column mixing numbers and text (`12`, `n/d`)
+  stops too, since Vega would drop the text in silence.
 - Leave `width` out of a single view: it fills the column. Composed views
   (`vconcat`, `hconcat`, `facet`, `repeat`, `layer`) need a `width` per child.
 - Interactivity is Vega-Lite's own: `tooltip` in `encoding`; zoom and pan with

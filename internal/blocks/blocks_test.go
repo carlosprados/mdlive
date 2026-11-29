@@ -159,3 +159,24 @@ func TestMermaidLegible(t *testing.T) {
 		t.Errorf("want a stop naming flowchart TD, got %v", err)
 	}
 }
+
+// A typo'd field draws "undefined" and a number column with a stray word
+// loses the word, both silently in Vega.
+func TestFields(t *testing.T) {
+	for name, c := range map[string]struct{ spec, want string }{
+		"typo":  {`{"data": {"values": [{"importe": 1}]}, "mark": "bar", "encoding": {"y": {"field": "imprte", "type": "quantitative"}}}`, `did you mean "importe"`},
+		"mixed": {`{"data": {"values": [{"v": 1}, {"v": "n/d"}]}, "mark": "bar", "encoding": {"y": {"field": "v", "type": "quantitative"}}}`, `"n/d"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Expand([]byte("```vegalite\n"+c.spec+"\n```\n"), t.TempDir(), "es", nil, nil)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("want %q, got %v", c.want, err)
+			}
+		})
+	}
+	// A transform makes fields of its own: no typo to call.
+	ok := `{"data": {"values": [{"a": 1}]}, "transform": [{"calculate": "datum.a * 2", "as": "b"}], "mark": "bar", "encoding": {"y": {"field": "b", "type": "quantitative"}}}`
+	if _, err := Expand([]byte("```vegalite\n"+ok+"\n```\n"), t.TempDir(), "es", nil, nil); err != nil {
+		t.Errorf("a derived field was refused: %v", err)
+	}
+}

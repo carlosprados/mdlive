@@ -265,6 +265,11 @@ func (r *Result) chart(raw []byte, isYAML bool, dir string, b block) (string, er
 	if err := timeless(spec, r.lang, b); err != nil {
 		return "", err
 	}
+	for _, msg := range []string{unknownFields(spec), mixedFields(spec)} {
+		if msg != "" {
+			return "", fmt.Errorf("%s %s", b, msg)
+		}
+	}
 	fit(spec)
 	js, err := json.Marshal(spec)
 	if err != nil {
