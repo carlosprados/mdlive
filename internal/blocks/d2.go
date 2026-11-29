@@ -2,7 +2,6 @@ package blocks
 
 import (
 	"fmt"
-	"html"
 	"math"
 	"regexp"
 	"strconv"
@@ -42,12 +41,7 @@ func d2Shades(p theme.Palette, link string) map[string]string {
 	// fill is c mixed into the ground, keeping at most f of it, and less
 	// where the text on it would fall under 4.5:1: a queue in mid grey with
 	// light grey words was unreadable in the dark theme.
-	fill := func(c string, f float64) string {
-		for f > 0.02 && theme.Contrast(text, theme.Mix(c, ground, f)) < theme.Text {
-			f -= 0.02
-		}
-		return theme.Mix(c, ground, f)
-	}
+	fill := func(c string, f float64) string { return fillUnder(text, c, ground, f) }
 	return map[string]string{
 		"N1": text, "N2": text, "N3": text,
 		"N4": p.Rule, "N5": fill(p.Rule, 0.5), "N6": fill(p.Rule, 0.25), "N7": ground,
@@ -114,31 +108,23 @@ func (r *Result) diagram(src []byte, dir string, b block) (string, error) {
 	if err := legible(svgs[0], string(src), b); err != nil {
 		return "", err
 	}
-	var f strings.Builder
-	f.WriteString("\n```{=html}\n")
-	fmt.Fprintf(&f, "<figure class=\"mdlive-d2\" data-mdlive-block=\"d2\" data-mdlive-name=\"%s\">\n", html.EscapeString(b.String()))
-	fmt.Fprintf(&f, "<div class=\"mdlive-d2-light\">%s</div>\n<div class=\"mdlive-d2-dark\">%s</div>\n", svgs[0], svgs[1])
-	if b.caption != "" {
-		fmt.Fprintf(&f, "<figcaption>%s</figcaption>\n", html.EscapeString(b.caption))
-	}
-	f.WriteString("</figure>\n```\n\n")
-	return f.String(), nil
+	return figure("d2", b, svgs), nil
 }
 
-// d2Style is the CSS that shows the diagram of the page's theme, given once
+// diagramStyle is the CSS that shows the diagram of the page's theme, given once
 // before the first diagram: in the head it would have to be known before the
 // body is read, and after the body both would show while the page loads.
-func (r *Result) d2Style() string {
+func (r *Result) diagramStyle() string {
 	if r.styled {
 		return ""
 	}
 	r.styled = true
 	return "\n```{=html}\n<style>\n" +
-		".mdlive-d2 { margin: 1.5rem 0; }\n" +
-		".mdlive-d2 svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }\n" +
-		".mdlive-d2 .mdlive-d2-dark, body.quarto-dark .mdlive-d2 .mdlive-d2-light { display: none; }\n" +
-		"body.quarto-dark .mdlive-d2 .mdlive-d2-dark { display: block; }\n" +
-		".mdlive-d2 figcaption { margin-top: .5rem; font-size: .9em; opacity: .8; text-align: center; }\n" +
+		".mdlive-diagram { margin: 1.5rem 0; }\n" +
+		".mdlive-diagram svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }\n" +
+		".mdlive-diagram .mdlive-dark, body.quarto-dark .mdlive-diagram .mdlive-light { display: none; }\n" +
+		"body.quarto-dark .mdlive-diagram .mdlive-dark { display: block; }\n" +
+		".mdlive-diagram figcaption { margin-top: .5rem; font-size: .9em; opacity: .8; text-align: center; }\n" +
 		"</style>\n```\n"
 }
 

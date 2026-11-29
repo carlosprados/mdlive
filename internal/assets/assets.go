@@ -31,6 +31,15 @@ var Vega = []string{
 	"vega-embed-7.4.0.min.js",
 }
 
+// Mermaid draws diagrams at build time, in headless Chrome: it is never
+// written into a page, which gets the SVG.
+const Mermaid = "mermaid-12.3.0.min.js"
+
+// Read returns a vendored library's source.
+func Read(name string) ([]byte, error) {
+	return files.ReadFile(Dir + "/" + name)
+}
+
 // Write copies the named libraries into work/Dir and returns the <script>
 // tags that load them, in the order given.
 func Write(work string, names []string) (string, error) {
