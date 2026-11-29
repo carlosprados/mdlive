@@ -37,6 +37,7 @@ both themes.
 ```sh
 just build     # ./mdlive
 just check     # gofmt, vet, test
+just traps     # fixtures build clean, every testdata/traps page stops (needs Chrome)
 just install   # into $PREFIX/bin (PREFIX=$HOME/Dropbox/Charlie for the owner)
 ```
 

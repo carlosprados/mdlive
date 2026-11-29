@@ -75,18 +75,27 @@ mdlive serve report.md --no-open        # prints the http://127.0.0.1:PORT/ URL
 It listens on localhost only. `--listen 0.0.0.0:PORT` exposes it to the
 network: only when the user asks for that.
 
-## Checking the page
+## The browser check
 
-The exit code is not the check. Look at the page, in both themes:
+Every build and every `serve` rebuild opens the finished page in headless
+Chrome, in the dark theme and the light one, at 390 px (a phone) and 1280 px,
+and **stops** on:
 
-```sh
-mdlive build report.md
-google-chrome --headless=new --window-size=1100,800 \
-  --screenshot=dark.png "file://$PWD/report.html"
-```
+| Finding | What to do |
+|---|---|
+| a block that drew nothing, or axes with no marks | the chart's data has rows, and the fields it plots are columns of it |
+| text under 4.5:1 (3:1 if large) on its ground | a colour written in raw HTML: take it out; if it names code or mdlive, report it |
+| the page wider than the screen | a width written in raw HTML: take it out; a long URL: shorten it or put it in a code block |
+| a request off the page (`https://…`) | download the file beside the source and link it |
+| an error or exception in the browser console | the chart spec it names, or raw `<script>`: take it out |
+| a face that failed to load | `mdlive doctor`, or clear `~/.cache/mdlive/fonts` |
 
-It opens dark. A headless `file://` cannot store the reader's choice, so to
-see the light theme use `serve` and the switch in the page's header.
+Each finding names the theme, the heading it is under and a sample of the
+text. Never work round one by changing the check: fix the page. Without Chrome
+the build warns that the page was not checked; install it.
+
+Tables scroll sideways in their own box on a phone, and so does a chart wider
+than the screen; the page itself never does.
 
 ## Charts: Vega-Lite
 
@@ -191,7 +200,7 @@ flowchart TD
   gantt and quick flows.
 
 Still being built: searchable
-tables, KPI cards, 3D plots and the automatic browser check. Until a block
+tables, KPI cards, 3D plots. Until a block
 exists, do **not** paste raw HTML or `<script>` into the source to get one:
 it bypasses the brand, the dark theme and the offline guarantee. Say it is not
 available yet, or build the PDF with mdbrand, which already draws D2.

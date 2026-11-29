@@ -52,7 +52,7 @@ and is never the default. Ctrl-C stops it.`,
 				if err != nil {
 					return "", nil, err
 				}
-				page, refs, err := render(d, b, quarto.Serve, work, serve.ReloadScript)
+				page, refs, err := render(d, b, quarto.Serve, work, serve.ReloadScript, func(w string) { logf("warning: %s", w) })
 				watch := append([]string{filepath.Dir(abs(src))}, refs...)
 				if b.Dir != "" {
 					watch = append(watch, b.Dir)

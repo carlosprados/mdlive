@@ -27,6 +27,8 @@ type Build func() (page string, watch []string, err error)
 // for its own connection errors.
 const ReloadScript = `<script>
 (() => {
+  // Opened from disk (the browser check opens it so), there is no server.
+  if (!location.protocol.startsWith("http")) return;
   const es = new EventSource("/_mdlive/events");
   es.addEventListener("reload", () => location.reload());
   es.addEventListener("builderror", (e) => {
@@ -44,6 +46,9 @@ const ReloadScript = `<script>
 })();
 </script>
 `
+
+// EventsPath is where a served page listens for reloads.
+const EventsPath = "/_mdlive/events"
 
 // Server holds the current page and the browsers listening for changes.
 type Server struct {
@@ -92,29 +97,48 @@ func (s *Server) Listen(ctx context.Context, addr string) (string, error) {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == "/_mdlive/events" {
+	if r.URL.Path == EventsPath {
 		s.events(w, r)
 		return
 	}
 	s.mu.Lock()
 	page := s.page
 	s.mu.Unlock()
-	w.Header().Set("Cache-Control", "no-store")
-	if r.URL.Path == "/" || r.URL.Path == "/index.html" {
-		http.ServeFile(w, r, page)
-		return
-	}
-	// The page's own assets first, then what the author linked beside the
-	// source. Path.Clean on a rooted path cannot climb out of either.
-	rel := filepath.FromSlash(filepath.Clean(r.URL.Path))
-	for _, root := range []string{filepath.Dir(page), s.source} {
-		p := filepath.Join(root, rel)
-		if st, err := os.Stat(p); err == nil && !st.IsDir() {
-			http.ServeFile(w, r, p)
+	Files(page, s.source).ServeHTTP(w, r)
+}
+
+// Files serves page at / and, for any other path, the page's own assets
+// first, then what the author linked beside the source. The browser check
+// serves a page this way too, so it sees what the reader would.
+func Files(page, source string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		switch r.URL.Path {
+		case "/favicon.ico":
+			// Browsers ask for it on their own; a 404 is a console error.
+			w.WriteHeader(http.StatusNoContent)
+			return
+		case EventsPath:
+			// No server events here (the browser check serves this way):
+			// 204 tells EventSource to stop, without an error to log.
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-	}
-	http.NotFound(w, r)
+		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
+			http.ServeFile(w, r, page)
+			return
+		}
+		// Path.Clean on a rooted path cannot climb out of either root.
+		rel := filepath.FromSlash(filepath.Clean(r.URL.Path))
+		for _, root := range []string{filepath.Dir(page), source} {
+			p := filepath.Join(root, rel)
+			if st, err := os.Stat(p); err == nil && !st.IsDir() {
+				http.ServeFile(w, r, p)
+				return
+			}
+		}
+		http.NotFound(w, r)
+	})
 }
 
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {

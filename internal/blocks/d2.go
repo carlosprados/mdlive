@@ -124,7 +124,7 @@ func (r *Result) diagramStyle() string {
 		".mdlive-diagram svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }\n" +
 		".mdlive-diagram .mdlive-dark, body.quarto-dark .mdlive-diagram .mdlive-light { display: none; }\n" +
 		"body.quarto-dark .mdlive-diagram .mdlive-dark { display: block; }\n" +
-		".mdlive-diagram figcaption { margin-top: .5rem; font-size: .9em; opacity: .8; text-align: center; }\n" +
+		".mdlive-diagram figcaption { margin-top: .5rem; font-size: .9em; text-align: center; }\n" +
 		"</style>\n```\n"
 }
 

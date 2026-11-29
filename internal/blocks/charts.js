@@ -48,5 +48,7 @@
 <style>
 .mdlive-chart { margin: 1.5rem 0; }
 .mdlive-chart .mdlive-view { width: 100%; }
-.mdlive-chart figcaption { margin-top: .5rem; font-size: .9em; opacity: .8; }
+.mdlive-chart figcaption { margin-top: .5rem; font-size: .9em; }
+/* A chart wider than a phone scrolls in its own box, not the page. */
+.mdlive-chart .mdlive-view { overflow-x: auto; }
 </style>

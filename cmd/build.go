@@ -48,7 +48,7 @@ with a switch to light that the reader's browser remembers.
 			} else if err := os.MkdirAll(dir, 0o755); err != nil {
 				return err
 			}
-			page, _, err := render(d, b, quarto.Send, dir, "")
+			page, _, err := render(d, b, quarto.Send, dir, "", func(w string) { fmt.Fprintln(cmd.ErrOrStderr(), "mdlive: warning:", w) })
 			if err != nil {
 				return err
 			}
