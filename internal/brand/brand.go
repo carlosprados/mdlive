@@ -27,6 +27,8 @@ type Brand struct {
 	Link        string
 	Accent      string
 	Named       map[string]string
+	// Series is figures.palette: one colour per chart series, in order.
+	Series []string
 	// Faces from fonts.office: a page, like a .docx, is set on the reader's
 	// machine, and those are the bundle's faces a reader can have. A desktop
 	// licence (Gotham's) does not cover a web page.
@@ -54,6 +56,9 @@ type file struct {
 		Accent  string            `yaml:"accent"`
 		Named   map[string]string `yaml:"named"`
 	} `yaml:"colors"`
+	Figures struct {
+		Palette []string `yaml:"palette"`
+	} `yaml:"figures"`
 	Fonts struct {
 		Office struct {
 			Body    string `yaml:"body"`
@@ -139,6 +144,13 @@ func parse(raw []byte, bdir string) (Brand, error) {
 			}
 			b.Named[n] = c
 		}
+	}
+	for i, v := range f.Figures.Palette {
+		c, err := hex(v)
+		if err != nil {
+			return Brand{}, fmt.Errorf("brand %s: figures.palette[%d]: %w", f.Name, i, err)
+		}
+		b.Series = append(b.Series, c)
 	}
 	if f.Logo != "" {
 		p := f.Logo

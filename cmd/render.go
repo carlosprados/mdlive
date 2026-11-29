@@ -27,7 +27,11 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string)
 		page.Body = r.Body
 		o.Doc = &page
 		o.Libraries = assets.Vega
-		o.AfterBody = blocks.ChartScript + afterBody
+		cfg, err := blocks.Theme(b)
+		if err != nil {
+			return "", nil, err
+		}
+		o.AfterBody = cfg + blocks.ChartScript + afterBody
 	}
 	p, err := quarto.Render(o)
 	return p, dirs, err
