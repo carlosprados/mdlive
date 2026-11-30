@@ -218,10 +218,10 @@ func (r *Result) inlineNamed(d map[string]any, b block) error {
 			return nil
 		}
 	}
-	if r.named == nil {
+	if r.data == nil {
 		return fmt.Errorf("%s names its data %q, which only the source's data files can supply", b, n)
 	}
-	recs, err := r.named(n)
+	recs, err := r.data.Records(n, r.lang)
 	if err != nil {
 		return fmt.Errorf("%s: %w", b, err)
 	}
