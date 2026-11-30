@@ -180,3 +180,31 @@ func TestFields(t *testing.T) {
 		t.Errorf("a derived field was refused: %v", err)
 	}
 }
+
+// A figure printed in the wrong notation reads as another number: 1.250 is
+// one thousand two hundred and fifty in Spanish and one and a quarter in
+// English.
+func TestFormatNumber(t *testing.T) {
+	two := 2
+	cases := []struct {
+		lang   string
+		n      float64
+		dec    *int
+		signed bool
+		want   string
+	}{
+		{"es", 3125, nil, false, "3125"}, // the RAE: no mark under five digits
+		{"es", 31250, nil, false, "31.250"},
+		{"es", 1250000.5, nil, false, "1.250.000,5"},
+		{"es", -0.8, nil, true, "−0,8"},
+		{"es", 12.5, &two, true, "+12,50"},
+		{"en", 3125, nil, false, "3,125"},
+		{"en", 0, nil, true, "0"},
+	}
+	for _, c := range cases {
+		r := &Result{lang: c.lang}
+		if got := r.formatNumber(c.n, c.dec, c.signed); got != c.want {
+			t.Errorf("%s %v = %q, want %q", c.lang, c.n, got, c.want)
+		}
+	}
+}

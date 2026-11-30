@@ -24,6 +24,7 @@ import (
 
 	"github.com/carlosprados/mdlive/internal/brand"
 	"github.com/carlosprados/mdlive/internal/browser"
+	"github.com/carlosprados/mdlive/internal/data"
 )
 
 // ChartScript draws every chart block once the page has loaded.
@@ -46,14 +47,19 @@ type Result struct {
 	mpage   *browser.Page
 	lang    string
 	styled  bool
-	// named reads a chart's "data": {"name": …} from the source's data
-	// files; own are the names the spec declares itself, in "datasets".
-	named func(name string) ([]map[string]any, error)
-	own   map[string]bool
+	// data is the source's data files: a chart's "data": {"name": …}, a
+	// card's value. own are the names a spec declares in "datasets".
+	data      Data
+	own       map[string]bool
+	kpiStyled bool
+	kpis      int
 }
 
-// Named reads the rows of a data namespace, as a chart names them.
-type Named func(name string) ([]map[string]any, error)
+// Data is the source's data files as the blocks read them: *data.Store.
+type Data interface {
+	Records(name, lang string) ([]map[string]any, error)
+	Lookup(expr string) (data.Value, error)
+}
 
 var (
 	fenceOpenRe = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})\\s*([^\\s`{]*)\\s*\\{?([^\\n]*?)\\}?\\s*$")
@@ -93,10 +99,10 @@ func (b block) String() string {
 }
 
 // Expand replaces every block in body. dir is the source's directory, what a
-// relative path in it means; lang is the page's language; named supplies a
-// chart's named data, and may be nil.
-func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser, named Named) (*Result, error) {
-	r := &Result{lang: lang, Brand: b, Browser: br, named: named}
+// relative path in it means; lang is the page's language; d is the source's
+// data files, and may be nil.
+func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser, d Data) (*Result, error) {
+	r := &Result{lang: lang, Brand: b, Browser: br, data: d}
 	defer r.Close()
 	var out bytes.Buffer
 	lines := strings.SplitAfter(string(body), "\n")
@@ -138,6 +144,21 @@ func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser, 
 				return nil, err
 			}
 			out.WriteString(r.diagramStyle() + fig)
+			i = end
+			continue
+		}
+		if info == "kpi" {
+			if end == len(lines) {
+				return nil, fmt.Errorf("a kpi fence under %q is never closed: end it with %s", heading, fence)
+			}
+			attrs := parseAttrs(m[3])
+			r.kpis++
+			b := block{kind: "kpi", heading: heading, caption: attrs["caption"], n: r.kpis}
+			cards, err := r.kpi([]byte(strings.Join(lines[i+1:end], "")), b)
+			if err != nil {
+				return nil, err
+			}
+			out.WriteString(cards)
 			i = end
 			continue
 		}

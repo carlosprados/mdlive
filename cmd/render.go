@@ -37,8 +37,7 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 	}
 	br := browser.New() // started only if a block needs it
 	defer br.Close()
-	r, err := blocks.Expand(page.Body, filepath.Dir(abs(d.Path)), lang, &b, br,
-		func(name string) ([]map[string]any, error) { return store.Records(name, lang) })
+	r, err := blocks.Expand(page.Body, filepath.Dir(abs(d.Path)), lang, &b, br, store)
 	if err != nil {
 		return "", dirs, err
 	}
