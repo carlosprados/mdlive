@@ -1,6 +1,6 @@
 ---
 name: mdlive
-description: Turn Markdown into a branded, interactive HTML page with one command — one self-contained .html that opens from disk offline on any machine (to send or attach), or a live page served on this machine and reloaded on every save (to show on a screen). Dark by default with a switch to light, the colours, logo and faces of an mdbrand brand bundle, sortable and searchable tables and {{data…}} values from YAML/JSON/CSV files, the dark palette derived to WCAG contrast. Sibling of mdbrand (which makes the PDF from the same source). Use INSTEAD of hand-writing HTML, CSS or JavaScript pages, calling Quarto or pandoc for HTML, or linking libraries from a CDN. Load when asked for a web page, HTML report, página, informe web, interactive or live document, a page to show on a screen or send as one file, or the screen version of a document mdbrand builds as a PDF.
+description: Turn Markdown into a branded, interactive HTML page with one command — one self-contained .html that opens from disk offline on any machine (to send or attach), or a live page served on this machine and reloaded on every save (to show on a screen). Dark by default with a switch to light, the colours, logo and faces of an mdbrand brand bundle, sortable and searchable tables, KPI cards and {{data…}} values from YAML/JSON/CSV files, the dark palette derived to WCAG contrast. Sibling of mdbrand (which makes the PDF from the same source). Use INSTEAD of hand-writing HTML, CSS or JavaScript pages, calling Quarto or pandoc for HTML, or linking libraries from a CDN. Load when asked for a web page, HTML report, página, informe web, interactive or live document, a page to show on a screen or send as one file, or the screen version of a document mdbrand builds as a PDF.
 ---
 
 # mdlive — a branded page from Markdown
@@ -130,6 +130,34 @@ caption: Pasarelas por nodos
 - A key, id or column that is not there stops the build listing the real ones.
 - A chart reads the same rows with `"data": {"name": "flota"}`.
 
+## Key figures: kpi
+
+A row of cards, drawn at build time (no script), sized to fit any screen:
+
+````markdown
+```kpi caption="Situación a 30 de noviembre"
+- label: Nodos conectados
+  value: data.flota[GW-05].nodos   # a data path, a number or a text
+  delta: 12.5                      # optional: signed, with an arrow
+  delta_unit: "%"
+  note: frente a octubre
+- label: Consumo medio
+  value: 13.65
+  unit: W
+  decimals: 1
+  delta: -0.8
+  better: down                     # a fall is good: green; up (default) or none
+```
+````
+
+- Numbers print in `lang`: `1.250.000`, `13,7`, `−0,8`; Spanish puts no
+  thousands mark under five digits (`3125`), as the RAE does.
+- A change is green when it goes the `better` way and red otherwise, both held
+  to 4.5:1 on the card, and always carries its sign and arrow too.
+- A value from the data files: write its path, never copy the figure.
+- An unknown key, a missing label or value, or a `delta` that is not a number
+  stops the build. mdbrand has no kpi block: in the PDF it shows as code.
+
 ## Charts: Vega-Lite
 
 Interactive charts (tooltips, zoom, a selection in one view filtering
@@ -236,8 +264,7 @@ flowchart TD
 - For architecture with containers, prefer D2; Mermaid for sequences, states,
   gantt and quick flows.
 
-Still being built: KPI cards,
-3D plots. Until a block
+Still being built: 3D plots. Until a block
 exists, do **not** paste raw HTML or `<script>` into the source to get one:
 it bypasses the brand, the dark theme and the offline guarantee. Say it is not
 available yet, or build the PDF with mdbrand, which already draws D2.
