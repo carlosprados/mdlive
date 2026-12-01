@@ -2,7 +2,8 @@
 package main
 
 import (
-	_ "embed"
+	"embed"
+	"io/fs"
 
 	"github.com/carlosprados/mdlive/cmd"
 )
@@ -15,7 +16,17 @@ import (
 //go:embed SKILL.md
 var skill string
 
+// The worked examples, for `mdlive example`, for the same reason.
+//
+//go:embed examples
+var examples embed.FS
+
 func main() {
 	cmd.SkillDoc = skill
+	sub, err := fs.Sub(examples, "examples")
+	if err != nil {
+		panic(err) // the embed above guarantees the directory
+	}
+	cmd.Examples = sub
 	cmd.Execute()
 }

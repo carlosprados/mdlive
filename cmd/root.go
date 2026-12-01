@@ -44,6 +44,7 @@ opened from disk with no network.
   mdlive build report.md            report.html, self-contained, to send
   mdlive serve report.md            served on this machine, rebuilt on save
   mdlive serve report.md --browser vivaldi
+  mdlive example                    worked examples to start a page from
   mdlive doctor                     what it needs, and how to install it
   mdlive skill install              teach an AI agent to drive mdlive
 
@@ -57,7 +58,7 @@ fonts.office, and ignores the keys only mdbrand uses.`,
 	}
 	c.PersistentFlags().StringVar(&g.brandsDir, "brands-dir", "", "directory holding brand bundles (env MDLIVE_BRANDS_DIR; default: mdlive's, else mdbrand's configuration)")
 	c.PersistentFlags().StringVar(&g.brand, "brand", "", "brand bundle, or none; overrides the front matter")
-	c.AddCommand(buildCmd(), serveCmd(), doctorCmd(), skillCmd())
+	c.AddCommand(buildCmd(), serveCmd(), exampleCmd(), doctorCmd(), skillCmd())
 	return c
 }
 
