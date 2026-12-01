@@ -361,13 +361,18 @@ func filters(meta map[string]any) []any {
 // luaFilter runs after Quarto's own filters. Meta puts back the date Quarto
 // could not parse. Table wraps each table in a box that scrolls sideways: a
 // table of four text columns was wider than a phone, and the whole page
-// scrolled sideways with it.
+// scrolled sideways with it. It also drops the column widths pandoc derives
+// from a pipe table's dashes once a row is long: they split the width evenly,
+// and a column of codes or dates that cannot wrap overflowed its share.
 const luaFilter = `function Meta(m)
   if m["mdlive-date"] then m.date = m["mdlive-date"] end
   return m
 end
 
 function Table(t)
+  for i, cs in ipairs(t.colspecs) do
+    t.colspecs[i] = {cs[1], pandoc.ColWidthDefault}
+  end
   return pandoc.Div({t}, pandoc.Attr("", {"mdlive-table"}))
 end
 `
