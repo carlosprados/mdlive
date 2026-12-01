@@ -21,8 +21,13 @@ mdlive build report.md                  # report.html beside it: one file, offli
 mdlive build report.md -o out/page.html
 mdlive build report.md --brand none     # no brand bundle
 mdlive serve report.md --browser vivaldi  # live: rebuilt and reloaded on save
+mdlive example                          # worked pages: informe, datos, arquitectura, superficie
+mdlive example informe ./out            # write one and its data/ to start from
 mdlive doctor                           # what is missing and how to install it
 ```
+
+Start a new page from the nearest example rather than from an empty file:
+its front matter is right and it shows the syntax of what it uses.
 
 Exit status 0 is a page written; anything else is an error on stderr, with
 the fix named. `mdlive <cmd> --help` is the full manual.

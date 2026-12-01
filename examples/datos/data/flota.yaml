@@ -1,0 +1,7 @@
+# Synthetic fleet: invented gateways, for the examples.
+- {id: GW-01, modelo: Pasarela A, region: Norte, nodos: 1240, consumo: 12.5, alta: 2025-03-14}
+- {id: GW-02, modelo: Pasarela A, region: Sur, nodos: 860, consumo: 11.75, alta: 2025-04-02}
+- {id: GW-03, modelo: Pasarela B, region: Este, nodos: 2310, consumo: 18.2, alta: 2025-01-20}
+- {id: GW-04, modelo: Pasarela B, region: Oeste, nodos: 415, consumo: 9.4, alta: 2025-06-11}
+- {id: GW-05, modelo: Pasarela C, region: Norte, nodos: 3125, consumo: 24.0, alta: 2024-11-30}
+- {id: GW-06, modelo: Pasarela A, region: Ávila, nodos: 97, consumo: 6.1, alta: 2025-09-08}
