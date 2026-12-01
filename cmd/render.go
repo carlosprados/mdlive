@@ -48,6 +48,14 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 	o := quarto.Options{Doc: page, Brand: b, Mode: mode, Work: work, AfterBody: afterBody,
 		Libraries: []string{assets.Van}}
 	o.AfterBody = blocks.TableScript(lang) + o.AfterBody
+	if r.Plots > 0 {
+		o.Libraries = append(o.Libraries, assets.Plotly)
+		cfg, err := blocks.PlotlyTheme(b, lang)
+		if err != nil {
+			return "", nil, err
+		}
+		o.AfterBody = cfg + blocks.PlotlyScript + o.AfterBody
+	}
 	if r.Charts > 0 {
 		o.Libraries = append(o.Libraries, assets.Vega...)
 		cfg, err := blocks.Theme(b, lang)

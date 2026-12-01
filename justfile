@@ -39,6 +39,9 @@ vendor:
     (cd "$t" && npm pack vanjs-core@1.6.2 --silent >/dev/null && mkdir van && tar xzf vanjs-core-1.6.2.tgz -C van)
     { echo '(() => {'; sed 's/^export default {/window.van = {/' "$t/van/package/src/van.js"; echo '})();'; } > "$v/van-1.6.2.js"
     cp "$t/van/package/LICENSE" "$v/licenses/van.txt"
+    (cd "$t" && npm pack plotly.js-gl3d-dist-min@4.3.0 --silent >/dev/null && mkdir plotly && tar xzf plotly.js-gl3d-dist-min-4.3.0.tgz -C plotly)
+    cp "$t/plotly/package/plotly-gl3d.min.js" "$v/plotly-gl3d-4.3.0.min.js"
+    cp "$t/plotly/package/LICENSE" "$v/licenses/plotly.txt"
     (cd "$v" && sha256sum *.js > SHA256SUMS && cat SHA256SUMS)
 
 # Every page in testdata/traps must fail, with the message its first line

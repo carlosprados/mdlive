@@ -62,10 +62,10 @@ func (s *Store) Tables(md, lang string) (string, error) {
 // taken by figure extraction before this runs.
 var tableLinkRe = regexp.MustCompile(`!\[([^\]]*)\]\(([^)\s]+\.(?:csv|tsv|ya?ml|json))\)`)
 
-// chartSpecRe is a Vega-Lite spec's file. mdbrand takes those out before its
+// chartSpecRe is a Vega-Lite spec's or a Plotly figure's file. mdbrand takes those out before its
 // tables run; in mdlive the tables run first, and a spec read as a table
 // stopped the build.
-var chartSpecRe = regexp.MustCompile(`(?i)\.(?:vl|vega)\.(?:json|ya?ml)$`)
+var chartSpecRe = regexp.MustCompile(`(?i)\.(?:vl|vega|plotly)\.(?:json|ya?ml)$`)
 
 func (s *Store) linkedTables(md, lang string) (string, error) {
 	protected := mdtext.Protected(md)

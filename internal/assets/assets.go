@@ -35,6 +35,10 @@ var Vega = []string{
 // only as an ES module): the table component is written in it.
 const Van = "van-1.6.2.js"
 
+// Plotly draws the 3D blocks: the gl3d bundle, a third of the full one, as
+// 2D charts are Vega's.
+const Plotly = "plotly-gl3d-4.3.0.min.js"
+
 // Mermaid draws diagrams at build time, in headless Chrome: it is never
 // written into a page, which gets the SVG.
 const Mermaid = "mermaid-12.3.0.min.js"
