@@ -201,6 +201,12 @@ syntax is mdbrand's, so the same source makes the PDF figure:
   `"params": [{"name": "z", "select": "interval", "bind": "scales"}]`; a brush
   that filters another view with `{"name": "brush", "select": "interval"}`
   plus `"transform": [{"filter": {"param": "brush"}}]` in the other.
+- **A slider or a menu that drives the chart** is a param with `bind`, used
+  in a filter or an encoding. It takes the brand's colour, and keeps the
+  reader's value when the theme switches:
+  `"params": [{"name": "umbral", "value": 19, "bind": {"input": "range", "min": 17, "max": 23, "step": 0.5, "name": "Temperatura mínima "}}]`
+  with `"transform": [{"filter": "datum.temperatura >= umbral"}]`; a menu is
+  `{"input": "select", "options": ["P0", "P1"]}`.
 - **Every chart answers the pointer**: bars, lines, areas and points show
   the fields of their `encoding` without a `tooltip`; lines and areas get
   transparent points so every value is a target. Write `tooltip` to choose
@@ -316,7 +322,9 @@ flowchart TD
 
 Do **not** paste raw HTML or `<script>` into the source to get a figure the
 blocks above do not draw: it bypasses the brand, the dark theme and the
-offline guarantee.
+offline guarantee. An Observable cell (```` ```{ojs} ````) stops the build:
+its library loads from a CDN when the page opens. A chart's params with
+`bind` give the slider or the menu.
 
 ## Install
 

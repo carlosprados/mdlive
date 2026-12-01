@@ -8,11 +8,26 @@
   function dark() { return document.body.classList.contains("quarto-dark"); }
   function draw() {
     var isDark = dark(), mine = ++gen;
-    views.forEach(function (v) { v.finalize(); });
+    // A control's value (a param with bind) is the reader's choice: a draw
+    // in the other theme starts from it, not from the spec's value.
+    views.forEach(function (v) {
+      var fig = v.fig, chosen = {};
+      (v.spec.params || []).forEach(function (p) {
+        if (p.bind && !p.select) {
+          try { chosen[p.name] = v.view.signal(p.name); } catch (e) { /* not a signal: left as written */ }
+        }
+      });
+      fig.mdliveParams = chosen;
+      v.finalize();
+    });
     views = [];
     document.querySelectorAll('[data-mdlive-block="vega-lite"]').forEach(function (fig) {
       var el = fig.querySelector(".mdlive-view");
       var spec = JSON.parse(fig.querySelector('script[type="application/json"]').textContent);
+      var chosen = fig.mdliveParams || {};
+      (spec.params || []).forEach(function (p) {
+        if (Object.prototype.hasOwnProperty.call(chosen, p.name)) p.value = chosen[p.name];
+      });
       var opts = {
         actions: false, renderer: "svg",
         config: themes[isDark ? "dark" : "light"],
@@ -21,6 +36,7 @@
       vegaEmbed(el, spec, opts).then(function (r) {
         // A switch while this one drew: the newer draw owns the element.
         if (mine !== gen) { r.finalize(); return; }
+        r.fig = fig;
         views.push(r);
         fig.dataset.mdliveDrawn = "1";
       }).catch(function (e) {
@@ -51,4 +67,7 @@
 .mdlive-chart figcaption { margin-top: .5rem; font-size: .9em; }
 /* A chart wider than a phone scrolls in its own box, not the page. */
 .mdlive-chart .mdlive-view { overflow-x: auto; }
+/* A chart's controls (a param's bind) in the brand, not the browser's blue. */
+.mdlive-chart .vega-bind input, .mdlive-chart .vega-bind select { accent-color: var(--mdlive-brand); }
+.mdlive-chart .vega-bind { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .5rem; }
 </style>

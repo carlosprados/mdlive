@@ -39,10 +39,14 @@ are a closed catalogue; the closure is what makes the page checkable.
     on any machine. Every library, datum and font inside it.
   - `mdlive serve doc.md`: a local server, live reload on save, and the
     browser the owner names opened on it. For his own screen or a shared one.
-- **decided** Observable JS (`ojs` blocks) is allowed in `serve` only. Quarto
-  disables it on `file://` ("run this document in a web server"), so in
-  `build` an `ojs` block stops the build, naming the catalogue block that
-  does the same or `serve`. Published on a web server, it works too.
+- **decided** No Observable JS. An `{ojs}` cell stops the build, in `build`
+  and in `serve`, naming the catalogue block that does the same. Quarto
+  disables it on `file://`, and over HTTP its runtime (Quarto 1.11) fetches
+  its whole library, d3, Plot and Inputs among it, from jsdelivr as the page
+  opens: offline every cell is an error. Plot also takes neither a brand nor a
+  number format from outside. A chart's own controls (a Vega-Lite param with
+  `bind`) do what its sliders and menus did. (It was first meant for `serve`
+  only, on the belief that Plot and Inputs were bundled; they are not.)
 - **decided** Charts are interactive: Vega-Lite (tooltips, zoom and pan,
   legend filter, a selection in one chart filtering another) and Plotly for
   3D (rotate, zoom).
@@ -60,7 +64,7 @@ What the spike measured, on a synthetic billing report:
 | Mermaid | native, rendered in the browser |
 | `_brand.yml` | headings and body faces, text and link colours |
 | `embed-resources` | inlines `<script src>`, CSS and pictures at build time |
-| Observable `Inputs.table`, `Plot` | bundled, work offline over HTTP |
+| Observable `Inputs.table`, `Plot` | fetched from jsdelivr by the runtime: **every cell an error offline** |
 | Observable on `file://` | **disabled**, every cell replaced by an error |
 | `require("vega-embed")`, `import` from a notebook | fetched from a CDN at view time: **blank offline, exit 0** |
 | Brand on figures | none: Mermaid orange text on beige (2.4:1), d2's blue, Plot's Tableau palette, Vega's Helvetica |
@@ -106,7 +110,6 @@ A fenced block per kind, with attributes in the info string as in mdbrand.
 | ```` ```table ```` | a data file or a Markdown table | search across rows, sort by any column |
 | ```` ```kpi ```` | key figures as cards | none |
 | ```` ```plotly ```` (or `plot3d`) | Plotly surface, scatter or mesh from data | rotate, zoom, hover |
-| ```` ```ojs ```` | Observable JS | anything; `serve` only |
 
 What the build does for each, and why:
 
@@ -178,7 +181,6 @@ DevTools protocol (`chromedp`, no Node) and stops the build on:
 - a block that drew nothing: each block is wrapped with
   `data-mdlive-block`, and each must hold an `svg` or a `canvas` with an
   area, or a table with rows;
-- an Observable error cell (`.observablehq--error`);
 - text under 4.5:1 against its background, computed on the rendered styles;
 - horizontal overflow at 390 px wide (a phone) and at 1280 px;
 - a face the page asked for that `document.fonts` did not load.
@@ -237,7 +239,7 @@ testdata/               fixtures that must come out clean; traps/ that must fail
 4. **Diagrams.** D2 sized and branded, animated boards; Mermaid themed and
    held to contrast.
 5. **Tables, KPIs, 3D.**
-6. **Observable in `serve`**, refused in `build`.
+6. **Observable refused**, a chart's controls instead.
 7. **Agents and release.** SKILL.md, examples, README, CI, GoReleaser.
 8. **Publishing.** A `--site` output for enredando.me's Hugo, with the
    libraries shared between pages instead of inlined in each; agreed with

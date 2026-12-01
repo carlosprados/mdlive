@@ -68,6 +68,22 @@ func TestDelimited(t *testing.T) {
 	}
 }
 
+// An Observable cell stops, with options or without; a bare ```ojs is a
+// listing, and one inside a longer fence is an example.
+func TestObservable(t *testing.T) {
+	for _, cell := range []string{"```{ojs}\nx = 1\n```\n", "```{ojs echo=false}\nx = 1\n```\n", "``` {OJS}\nx = 1\n```\n"} {
+		_, err := Expand([]byte("## Control\n\n"+cell), t.TempDir(), "es", nil, nil, nil)
+		if err == nil || !strings.Contains(err.Error(), `ojs cell 1 under "Control"`) || !strings.Contains(err.Error(), "bind") {
+			t.Errorf("%q: want a stop naming the cell and the fix, got %v", cell, err)
+		}
+	}
+	for _, body := range []string{"```ojs\nx = 1\n```\n", "````markdown\n```{ojs}\nx = 1\n```\n````\n"} {
+		if r, err := Expand([]byte(body), t.TempDir(), "es", nil, nil, nil); err != nil || string(r.Body) != body {
+			t.Errorf("%q: want it kept as written, got %v", body, err)
+		}
+	}
+}
+
 func TestStops(t *testing.T) {
 	for name, c := range map[string]struct{ spec, csv, want string }{
 		"remote":  {`{"data": {"url": "https://x.org/d.csv"}, "mark": "bar"}`, "", "remote"},

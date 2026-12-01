@@ -72,6 +72,22 @@ Arrastra sobre la dispersión: el gráfico de barras cuenta solo lo seleccionado
 }
 ```
 
+## Un control que filtra
+
+```vegalite caption="Sensores por encima de la temperatura elegida"
+{
+  "data": {"url": "data/sensores.csv"},
+  "params": [{"name": "umbral", "value": 19,
+    "bind": {"input": "range", "min": 17, "max": 23, "step": 0.5, "name": "Temperatura mínima "}}],
+  "transform": [{"filter": "datum.temperatura >= umbral"}],
+  "mark": "bar",
+  "encoding": {
+    "x": {"field": "planta", "type": "nominal", "title": "Planta"},
+    "y": {"aggregate": "count", "title": "Sensores"}
+  }
+}
+```
+
 ## Un ejemplo no se dibuja
 
 ````markdown
