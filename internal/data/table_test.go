@@ -241,3 +241,37 @@ func TestTablesLeaveChartLinks(t *testing.T) {
 		t.Errorf("chart links changed:\n%s", got)
 	}
 }
+
+// A number from the data prints with the page's decimal mark wherever it
+// lands, as spelled (24.0 is 24,0), with no thousands marks unless a column
+// asks: a year or a postcode must read as written. A quoted value is text.
+func TestDecimalMark(t *testing.T) {
+	s, _ := tree(t, map[string]string{
+		"data/g.yaml":   "- {id: A, w: 24.0, n: 3125, cp: 28001, v: \"1.10\"}\n- {id: B, w: 11.75, n: 860, cp: 50001, v: \"2.0\"}\n",
+		"data/s.csv":    "id,w\nA,12.5\nB,6.1\n",
+		"data/one.yaml": "w: 24.0\ny: 2025\nv: \"1.10\"\n",
+	})
+	s.Lang = "es"
+	got, err := s.Table("source: g\ntotal: w", "es")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"| A | 24,0 | 3125 | 28001 | 1.10 |", "| B | 11,75 | 860 | 50001 | 2.0 |", "| **Total** | 35,75 |"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in\n%s", want, got)
+		}
+	}
+	if got, _ := s.Table("source: s", "es"); !strings.Contains(got, "| A | 12,5 |") {
+		t.Errorf("a CSV's number keeps its point:\n%s", got)
+	}
+	if got, _ := s.Table("source: s", "en"); !strings.Contains(got, "| A | 12.5 |") {
+		t.Errorf("an English page changed the point:\n%s", got)
+	}
+	got, err = s.Fill("{{data.one.w}} W en {{data.one.y}}, versión {{data.one.v}}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "24,0 W en 2025, versión 1.10" {
+		t.Errorf("prose = %q", got)
+	}
+}

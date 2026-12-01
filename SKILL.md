@@ -133,6 +133,10 @@ caption: Pasarelas por nodos
   one into prose: `{{data.file.key}}`, `{{data.file[id].field}}`.
 - A link to a data file alone on its line is the whole file as a table.
 - A key, id or column that is not there stops the build listing the real ones.
+- A number from the data prints as written with the page's decimal mark:
+  `24.0` is `24,0` in Spanish, in prose and in tables. Thousands marks only
+  where asked, `decimals:` on a column (`3.125`), so a year or a postcode
+  reads as written. Quote a value that only looks like a number (`"1.10"`).
 - A chart reads the same rows with `"data": {"name": "flota"}`.
 
 ## Key figures: kpi
