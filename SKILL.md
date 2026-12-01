@@ -1,6 +1,6 @@
 ---
 name: mdlive
-description: Turn Markdown into a branded, interactive HTML page with one command — one self-contained .html that opens from disk offline on any machine (to send or attach), or a live page served on this machine and reloaded on every save (to show on a screen). Dark by default with a switch to light, the colours, logo and faces of an mdbrand brand bundle, sortable and searchable tables, KPI cards and {{data…}} values from YAML/JSON/CSV files, the dark palette derived to WCAG contrast. Sibling of mdbrand (which makes the PDF from the same source). Use INSTEAD of hand-writing HTML, CSS or JavaScript pages, calling Quarto or pandoc for HTML, or linking libraries from a CDN. Load when asked for a web page, HTML report, página, informe web, interactive or live document, a page to show on a screen or send as one file, or the screen version of a document mdbrand builds as a PDF.
+description: Turn Markdown into a branded, interactive HTML page with one command — one self-contained .html that opens from disk offline on any machine (to send or attach), or a live page served on this machine and reloaded on every save (to show on a screen). Dark by default with a switch to light, the colours, logo and faces of an mdbrand brand bundle, sortable and searchable tables, KPI cards, 3D plots to rotate and {{data…}} values from YAML/JSON/CSV files, the dark palette derived to WCAG contrast. Sibling of mdbrand (which makes the PDF from the same source). Use INSTEAD of hand-writing HTML, CSS or JavaScript pages, calling Quarto or pandoc for HTML, or linking libraries from a CDN. Load when asked for a web page, HTML report, página, informe web, interactive or live document, a page to show on a screen or send as one file, or the screen version of a document mdbrand builds as a PDF.
 ---
 
 # mdlive — a branded page from Markdown
@@ -216,6 +216,55 @@ syntax is mdbrand's, so the same source makes the PDF figure:
   `config` or `color` in the spec wins. Each chart is drawn again in the other
   theme's colours when the reader switches.
 
+## 3D plots: plotly
+
+Rotate, zoom and hover in 3D, with Plotly drawn from inside the page (only a
+page with a 3D block carries it, about 2 MB). For 2D, use a vegalite block:
+a 2D trace type here stops the build.
+
+````markdown
+```plotly caption="Nivel de señal (dBm) en la planta baja"
+data:
+  - type: surface          # scatter3d, surface, mesh3d, cone, streamtube,
+    source: cobertura      #   isosurface, volume
+    x: x                   # with source:, a string names a column
+    y: y
+    z: rssi
+    colorbar: {title: {text: dBm}}
+layout:
+  scene:
+    xaxis: {title: {text: x (m)}}
+    zaxis: {title: {text: RSSI (dBm)}}
+```
+
+![Sensores](plots/sensores.plotly.json)
+````
+
+- A figure is Plotly's own `data`, `layout` and `config`, as YAML or JSON.
+  Fences: `plotly`, `plot3d`. Side files: `.plotly.json`, `.plotly.yaml`.
+- `source:` on a trace reads a data file (the name a ```table uses). Then
+  `x`, `y`, `z`, `u`, `v`, `w`, `value`, `intensity`, `i`, `j`, `k`, `text`,
+  `hovertext`, `customdata`, `ids`, `marker.color`, `marker.size` and
+  `line.color` may name columns. A colour such as `marker.color: red` stays a
+  colour.
+- **A surface from rows:** with `x`, `y` and `z` all columns, one row per grid
+  point, mdlive builds the grid, sorting each axis. A missing point stops the
+  build. For a hole you mean, write the row with `z` empty.
+- These stop the build, naming the plot and its heading:
+  - a field not in the data ("did you mean");
+  - text in a numeric array, or numbers and text mixed;
+  - arrays of different lengths;
+  - a trace with nothing to draw;
+  - a ragged `z`;
+  - an unknown top-level key.
+- **The brand fills what the figure leaves unset**, through a Plotly template:
+  text, grid, series colours, a transparent ground. It is redrawn on a theme
+  switch, keeping the camera the reader turned. `layout.template` replaces it.
+  Numbers use the page's decimal mark. Colour scales stay Plotly's (Viridis
+  and the like), which read in both themes.
+- Leave `width` out: the plot follows its column. Under 600 px its colour bars
+  go under the scene. The default height is 480 px.
+
 ## Diagrams: D2
 
 Architecture, flows, sequences and state, rendered at build time into the
@@ -264,10 +313,9 @@ flowchart TD
 - For architecture with containers, prefer D2; Mermaid for sequences, states,
   gantt and quick flows.
 
-Still being built: 3D plots. Until a block
-exists, do **not** paste raw HTML or `<script>` into the source to get one:
-it bypasses the brand, the dark theme and the offline guarantee. Say it is not
-available yet, or build the PDF with mdbrand, which already draws D2.
+Do **not** paste raw HTML or `<script>` into the source to get a figure the
+blocks above do not draw: it bypasses the brand, the dark theme and the
+offline guarantee.
 
 ## Install
 
