@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html"
 	"math"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,7 +32,7 @@ type kpiCard struct {
 }
 
 func (r *Result) kpi(src []byte, b block) (string, error) {
-	var raw []map[string]any
+	var raw []map[string]yaml.Node
 	if err := yaml.Unmarshal(src, &raw); err != nil {
 		return "", fmt.Errorf("%s: not a YAML list of cards: %w", b, err)
 	}
@@ -39,7 +40,20 @@ func (r *Result) kpi(src []byte, b block) (string, error) {
 		return "", fmt.Errorf("%s: no cards: write a list, one `- label: …, value: …` per card", b)
 	}
 	var cards []string
-	for i, m := range raw {
+	for i, nodes := range raw {
+		m := map[string]any{}
+		for k, n := range nodes {
+			var v any
+			if err := n.Decode(&v); err != nil {
+				return "", fmt.Errorf("%s, card %d: %s: %w", b, i+1, k, err)
+			}
+			// A number keeps the digits it was written with (13.60, not
+			// 13.6), as mdbrand prints it in the PDF.
+			if n.Tag == "!!float" || n.Tag == "!!int" {
+				v = written{n.Value}
+			}
+			m[k] = v
+		}
 		c, err := r.kpiCard(m)
 		if err != nil {
 			return "", fmt.Errorf("%s, card %d: %w", b, i+1, err)
@@ -84,7 +98,8 @@ func (r *Result) kpiCard(m map[string]any) (string, error) {
 		return "", fmt.Errorf("%q has no value", c.label)
 	}
 	if d, ok := m["decimals"]; ok {
-		n, ok := d.(int)
+		w, _ := d.(written)
+		n, ok := w.int()
 		if !ok || n < 0 || n > 10 {
 			return "", fmt.Errorf("%q: decimals %v is not a whole number from 0 to 10", c.label, d)
 		}
@@ -96,7 +111,7 @@ func (r *Result) kpiCard(m map[string]any) (string, error) {
 		return "", fmt.Errorf("%q: better %q — it is up (a rise is good, the default), down or none", c.label, c.better)
 	}
 
-	value, err := r.kpiValue(m["value"])
+	value, places, err := r.kpiValue(m["value"])
 	if err != nil {
 		return "", fmt.Errorf("%q: value: %w", c.label, err)
 	}
@@ -105,7 +120,7 @@ func (r *Result) kpiCard(m map[string]any) (string, error) {
 	fmt.Fprintf(&s, "<div class=\"mdlive-kpi-label\">%s</div>\n", html.EscapeString(c.label))
 	shown := value
 	if n, ok := value.(float64); ok {
-		shown = r.formatNumber(n, c.decimals, false)
+		shown = r.formatNumber(n, or(c.decimals, places), false)
 	}
 	// --n is the value's width in characters, the unit's counted at half:
 	// the stylesheet sizes the figure to fit its card, since a number
@@ -122,7 +137,7 @@ func (r *Result) kpiCard(m map[string]any) (string, error) {
 	s.WriteString("</div>\n")
 
 	if m["delta"] != nil {
-		dv, err := r.kpiValue(m["delta"])
+		dv, dplaces, err := r.kpiValue(m["delta"])
 		if err != nil {
 			return "", fmt.Errorf("%q: delta: %w", c.label, err)
 		}
@@ -145,7 +160,7 @@ func (r *Result) kpiCard(m map[string]any) (string, error) {
 				mood = "mdlive-bad"
 			}
 		}
-		text := r.formatNumber(d, c.decimals, true)
+		text := r.formatNumber(d, or(c.decimals, dplaces), true)
 		if c.deltaUnit != "" {
 			text += " " + c.deltaUnit
 		}
@@ -158,31 +173,65 @@ func (r *Result) kpiCard(m map[string]any) (string, error) {
 	return s.String(), nil
 }
 
-// kpiValue is a number (float64) or a text (string). A data path is looked
-// up, and is a number when the data's text reads as one.
-func (r *Result) kpiValue(v any) (any, error) {
+// written is a number as the YAML spelled it.
+type written struct{ text string }
+
+// String keeps error messages as the author wrote the number.
+func (w written) String() string { return w.text }
+
+func (w written) int() (int, bool) {
+	n, err := strconv.Atoi(w.text)
+	return n, err == nil
+}
+
+var placesRe = regexp.MustCompile(`^[-+]?\d*[.,](\d+)$`)
+
+// places is how many decimals s was written with, or nil when it has none
+// or is not plain digits (1e3).
+func places(s string) *int {
+	m := placesRe.FindStringSubmatch(strings.TrimSpace(s))
+	if m == nil {
+		return nil
+	}
+	n := len(m[1])
+	return &n
+}
+
+func or(a, b *int) *int {
+	if a != nil {
+		return a
+	}
+	return b
+}
+
+// kpiValue is a number (float64) with the decimals it was written with, or a
+// text (string). A data path is looked up, and is a number when the data's
+// text reads as one.
+func (r *Result) kpiValue(v any) (any, *int, error) {
 	switch t := v.(type) {
-	case int:
-		return float64(t), nil
-	case float64:
-		return t, nil
+	case written:
+		n, err := strconv.ParseFloat(t.text, 64)
+		if err != nil {
+			return t.text, nil, nil // .inf, 0x1F: YAML numbers, not figures
+		}
+		return n, places(t.text), nil
 	case string:
 		if !strings.HasPrefix(t, "data.") && !strings.HasPrefix(t, "data[") {
-			return t, nil
+			return t, nil, nil
 		}
 		if r.data == nil {
-			return nil, fmt.Errorf("%s is a data path, and there are no data files", t)
+			return nil, nil, fmt.Errorf("%s is a data path, and there are no data files", t)
 		}
 		got, err := r.data.Lookup(t)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if n, ok := parseNumber(got.Text, r.lang); ok {
-			return n, nil
+			return n, places(got.Text), nil
 		}
-		return got.Text, nil
+		return got.Text, nil, nil
 	}
-	return nil, fmt.Errorf("%v is neither a number, a text nor a data path", v)
+	return nil, nil, fmt.Errorf("%v is neither a number, a text nor a data path", v)
 }
 
 // parseNumber reads a data file's text as a number: "1250,5" from a Spanish
@@ -200,8 +249,9 @@ func parseNumber(s, lang string) (float64, bool) {
 }
 
 // formatNumber prints n in the page's language: decimals as asked, else as
-// many as it has; the thousands mark from five digits in Spanish (the RAE's
-// rule: 3125, 31.250) and from four elsewhere. signed puts + or − first.
+// many as it has; the thousands mark from four digits in every language
+// (3.125), as mdbrand prints the same figure in the PDF. signed puts + or −
+// first.
 func (r *Result) formatNumber(n float64, decimals *int, signed bool) string {
 	thousands, dec := data.Separators(r.lang)
 	prec := -1
@@ -210,7 +260,7 @@ func (r *Result) formatNumber(n float64, decimals *int, signed bool) string {
 	}
 	s := strconv.FormatFloat(math.Abs(n), 'f', prec, 64)
 	whole, frac, _ := strings.Cut(s, ".")
-	if len(whole) > 4 || (len(whole) == 4 && base(r.lang) != "es") {
+	if len(whole) > 3 {
 		var g strings.Builder
 		for i, c := range whole {
 			if i > 0 && (len(whole)-i)%3 == 0 {
