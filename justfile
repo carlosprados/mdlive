@@ -50,7 +50,7 @@ traps: build
     #!/usr/bin/env bash
     set -uo pipefail
     fail=0
-    for f in testdata/*.md; do
+    for f in testdata/*.md examples/*/*.md; do
         if ! out=$(./mdlive build "$f" --brand none -o /dev/null 2>&1); then
             echo "FAIL $f did not build:"; echo "$out"; fail=1
         else
