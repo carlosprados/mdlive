@@ -150,8 +150,9 @@ A row of cards, drawn at build time (no script), sized to fit any screen:
 ```
 ````
 
-- Numbers print in `lang`: `1.250.000`, `13,7`, `−0,8`; Spanish puts no
-  thousands mark under five digits (`3125`), as the RAE does.
+- Numbers print in `lang`: `3.125`, `1.250.000`, `13,7`, `−0,8`, the same
+  as mdbrand prints them in the PDF. A figure keeps the decimals it is
+  written with (`13.60` prints `13,60`); `decimals` overrides them.
 - A change is green when it goes the `better` way and red otherwise, both held
   to 4.5:1 on the card, and always carries its sign and arrow too.
 - A value from the data files: write its path, never copy the figure.

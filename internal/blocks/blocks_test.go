@@ -193,7 +193,7 @@ func TestFormatNumber(t *testing.T) {
 		signed bool
 		want   string
 	}{
-		{"es", 3125, nil, false, "3125"}, // the RAE: no mark under five digits
+		{"es", 3125, nil, false, "3.125"}, // as mdbrand prints it in the PDF
 		{"es", 31250, nil, false, "31.250"},
 		{"es", 1250000.5, nil, false, "1.250.000,5"},
 		{"es", -0.8, nil, true, "−0,8"},
@@ -206,5 +206,23 @@ func TestFormatNumber(t *testing.T) {
 		if got := r.formatNumber(c.n, c.dec, c.signed); got != c.want {
 			t.Errorf("%s %v = %q, want %q", c.lang, c.n, got, c.want)
 		}
+	}
+}
+
+// A card prints a figure with the decimals it was written with, as mdbrand
+// does in the PDF: YAML alone reads 13.60 as 13.6.
+func TestKPIWrittenDigits(t *testing.T) {
+	r := &Result{lang: "es"}
+	out, err := r.kpi([]byte("- label: A\n  value: 13.60\n  delta: -2.50\n- label: B\n  value: 3125\n  decimals: 1\n"), block{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{">13,60<", "−2,50", ">3.125,0<"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+	if _, err := r.kpi([]byte("- label: A\n  value: 1\n  decimals: 2.5\n"), block{}); err == nil || !strings.Contains(err.Error(), "decimals 2.5 is not") {
+		t.Errorf("decimals 2.5: %v", err)
 	}
 }
