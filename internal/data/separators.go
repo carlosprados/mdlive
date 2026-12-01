@@ -1,6 +1,10 @@
 package data
 
-import "strings"
+import (
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
 
 // Separators are lang's thousands and decimal marks, as mdbrand prints them,
 // so a table reads the same in the PDF and on the page. An unknown language
@@ -17,6 +21,25 @@ func Separators(lang string) (thousands, decimal string) {
 		return " ", ","
 	}
 	return "", "."
+}
+
+// DecimalMark writes a number from the data as it is spelled there, with
+// lang's decimal mark: 24.0 is 24,0 in Spanish, where 24.0 reads as
+// twenty-four thousand. It adds no thousands marks: a figure that is not a
+// quantity (a year, a postcode, a serial) must read as written, and a table
+// column asks for them with decimals. Anything else is returned as it is.
+func DecimalMark(s, lang string) string {
+	_, dec := Separators(lang)
+	if dec == "." || strings.Count(s, ".") != 1 || strings.ContainsAny(s, "eE") || !plainNumberRe.MatchString(strings.TrimSpace(s)) {
+		return s
+	}
+	return strings.Replace(s, ".", dec, 1)
+}
+
+// unquoted is a scalar the data did not quote: a number in it is a number.
+// A quoted one ("1.10", a version) is text, and prints as written.
+func unquoted(n *yaml.Node) bool {
+	return n.Style&(yaml.DoubleQuotedStyle|yaml.SingleQuotedStyle) == 0 && n.Tag != "!md"
 }
 
 // group puts sep between every three digits of an unsigned integer's digits.

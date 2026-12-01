@@ -110,6 +110,7 @@ func fillData(d *doc.Doc, lang string) (*doc.Doc, *data.Store, error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("%s: %w", d.Path, err)
 	}
+	store.Lang = lang
 	body, err := store.Tables(string(d.Body), lang)
 	if err != nil {
 		return nil, store, fmt.Errorf("%s: %w", d.Path, err)
