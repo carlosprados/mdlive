@@ -136,6 +136,14 @@ func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser, 
 				break
 			}
 		}
+		// An Observable cell ({ojs}; a bare ```ojs is a listing). Quarto's
+		// runtime fetches its whole library (d3, Plot, Inputs) from a CDN as
+		// the page opens: offline every cell is an error, and online Plot
+		// draws in its own palette with English numbers.
+		if f := strings.Fields(m[3]); info == "" && len(f) > 0 && strings.EqualFold(f[0], "ojs") {
+			b := block{kind: "ojs cell", heading: heading, n: 1}
+			return nil, fmt.Errorf("%s: mdlive does not run Observable JS. Its library loads from a CDN when the page opens, so offline the cell is blank, and its charts carry neither the brand nor the page's number format. Fix: a ```vegalite chart (a slider or a menu is a param with bind), a ```table or a ```kpi block", b)
+		}
 		if info == "mermaid" {
 			if end == len(lines) {
 				return nil, fmt.Errorf("a mermaid fence under %q is never closed: end it with %s", heading, fence)
