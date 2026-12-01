@@ -102,7 +102,54 @@
     table.dataset.mdliveSortable = "1";
   }
 
-  function start() { document.querySelectorAll("main table").forEach(enhance); }
+  // A table wider than the text column takes the free width beside it, up to
+  // the sidebars and as far as its rows want, so a wide screen does not
+  // scroll it; the box scrolls only when even that room is too narrow.
+  var GUTTER = 16;
+  function room(col) {
+    var left = GUTTER, right = document.documentElement.clientWidth - GUTTER;
+    document.querySelectorAll("#quarto-sidebar, #quarto-margin-sidebar").forEach(function (s) {
+      var r = s.getBoundingClientRect();
+      if (!r.width || getComputedStyle(s).visibility === "hidden") return;
+      if (r.right <= col.left) left = Math.max(left, r.right + GUTTER);
+      else if (r.left >= col.right) right = Math.min(right, r.left - GUTTER);
+    });
+    return { left: left, right: right };
+  }
+  function fit(box) {
+    var table = box.querySelector("table");
+    if (!table) return;
+    box.style.width = box.style.marginLeft = "";
+    if (box.scrollWidth <= box.clientWidth) return;
+    var col = box.getBoundingClientRect(), space = room(col);
+    table.style.width = "max-content";
+    var want = table.getBoundingClientRect().width;
+    table.style.width = "";
+    var w = Math.min(want, space.right - space.left);
+    if (w <= col.width) return;
+    // Centred on the column, pushed back inside the room.
+    var x = col.left - (w - col.width) / 2;
+    x = Math.max(space.left, Math.min(x, space.right - w));
+    box.style.width = w + "px";
+    box.style.marginLeft = (x - col.left) + "px";
+  }
+  function fitAll() { document.querySelectorAll("main .mdlive-table").forEach(fit); }
+
+  // A cell of one short word, a date or a code, breaks at its hyphens
+  // ("2024-|01-15") before a column of prose gives way: keep it whole.
+  function whole(table) {
+    table.querySelectorAll("th, td").forEach(function (c) {
+      var s = c.textContent.trim();
+      if (s && s.length <= 24 && !/\s/.test(s)) c.classList.add("mdlive-whole");
+    });
+  }
+
+  function start() {
+    document.querySelectorAll("main table").forEach(function (t) { whole(t); enhance(t); });
+    fitAll();
+    if (document.fonts) document.fonts.ready.then(fitAll);
+    window.addEventListener("resize", fitAll);
+  }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
@@ -115,5 +162,7 @@ th[aria-sort=ascending] .mdlive-sort::after { content: "\2191"; color: var(--mdl
 th[aria-sort=descending] .mdlive-sort::after { content: "\2193"; color: var(--mdlive-brand); }
 .mdlive-table-bar { display: flex; gap: .75rem; align-items: center; margin: 1rem 0 .5rem; flex-wrap: wrap; }
 .mdlive-search { max-width: 18rem; }
+.mdlive-table { max-width: none; }
+.mdlive-whole { white-space: nowrap; }
 .mdlive-count { color: var(--mdlive-muted); font-size: .9em; }
 </style>
