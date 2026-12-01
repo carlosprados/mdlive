@@ -117,6 +117,14 @@ func Run(br *browser.Browser, pageURL string) ([]string, error) {
 		if err := page.Resize(w, height); err != nil {
 			return nil, err
 		}
+		// A block that redraws to its new width is measured once it has.
+		var settled bool
+		if err := page.Eval("__mdliveCheck.settle()", &settled, 5*time.Second); err != nil {
+			return nil, err
+		}
+		if err := waitReady(page); err != nil {
+			add("the charts did not redraw at %d px in 15 s: %v", w, err)
+		}
 		var wide []overflowFinding
 		if err := page.Eval("__mdliveCheck.overflow()", &wide, 10*time.Second); err != nil {
 			return nil, err
