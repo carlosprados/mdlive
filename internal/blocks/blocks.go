@@ -6,7 +6,8 @@
 //
 // The syntax is mdbrand's, so one source builds both the PDF and the page:
 // a fence ```vegalite (or vega-lite, vega, vl) with caption="…", or a link
-// ![Caption](chart.vl.json).
+// ![Caption](chart.vl.json). A ```plotly fence or a .plotly.json file is a 3D
+// figure, which only the page draws.
 package blocks
 
 import (
@@ -36,6 +37,8 @@ var ChartScript string
 type Result struct {
 	Body   []byte
 	Charts int
+	// Plots counts the 3D blocks, which Plotly draws.
+	Plots int
 	// Refs are the files the blocks read, absolute: serve watches them.
 	Refs []string
 	// Diagrams counts the d2 and Mermaid blocks.
@@ -64,6 +67,7 @@ type Data interface {
 var (
 	fenceOpenRe = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})\\s*([^\\s`{]*)\\s*\\{?([^\\n]*?)\\}?\\s*$")
 	chartLinkRe = regexp.MustCompile(`!\[([^\]]*)\]\((<[^>\n]+\.(?i:vl\.json|vl\.yaml|vl\.yml)>|[^)\s<]+\.(?i:vl\.json|vl\.yaml|vl\.yml))(?:\s+(?:"[^"]*"|'[^']*'))?\)(\{[^}]*\})?`)
+	plotLinkRe  = regexp.MustCompile(`!\[([^\]]*)\]\((<[^>\n]+\.(?i:plotly\.json|plotly\.yaml|plotly\.yml)>|[^)\s<]+\.(?i:plotly\.json|plotly\.yaml|plotly\.yml))(?:\s+(?:"[^"]*"|'[^']*'))?\)(\{[^}]*\})?`)
 	d2LinkRe    = regexp.MustCompile(`!\[([^\]]*)\]\((<[^>\n]+\.(?i:d2)>|[^)\s<]+\.(?i:d2))(?:\s+(?:"[^"]*"|'[^']*'))?\)(\{[^}]*\})?`)
 	attrRe      = regexp.MustCompile(`(\w+)\s*=\s*"([^"]*)"|(\w+)\s*=\s*(\S+)`)
 	headingRe   = regexp.MustCompile(`^ {0,3}#{1,6}\s+(.*?)\s*#*\s*$`)
@@ -159,6 +163,21 @@ func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser, 
 				return nil, err
 			}
 			out.WriteString(cards)
+			i = end
+			continue
+		}
+		if info == "plotly" || info == "plot3d" {
+			if end == len(lines) {
+				return nil, fmt.Errorf("a plotly fence under %q is never closed: end it with %s", heading, fence)
+			}
+			attrs := parseAttrs(m[3])
+			r.Plots++
+			b := block{kind: "3D plot", heading: heading, caption: attrs["caption"], n: r.Plots}
+			fig, err := r.plot([]byte(strings.Join(lines[i+1:end], "")), true, b)
+			if err != nil {
+				return nil, err
+			}
+			out.WriteString(fig)
 			i = end
 			continue
 		}
@@ -263,6 +282,36 @@ func (r *Result) links(line, dir, heading string) (string, error) {
 			var fig string
 			fig, err = r.diagram(raw, filepath.Dir(p), b)
 			return "\n\n" + r.diagramStyle() + strings.TrimSpace(fig) + "\n\n"
+		})
+		if err != nil {
+			return "", err
+		}
+	}
+	line = strings.Join(parts, "`")
+	parts = strings.Split(line, "`")
+	for k := 0; k < len(parts); k += 2 {
+		var err error
+		parts[k] = plotLinkRe.ReplaceAllStringFunc(parts[k], func(s string) string {
+			if err != nil {
+				return s
+			}
+			m := plotLinkRe.FindStringSubmatch(s)
+			p := strings.Trim(m[2], "<>")
+			if !filepath.IsAbs(p) {
+				p = filepath.Join(dir, p)
+			}
+			r.Plots++
+			b := block{kind: "3D plot", heading: heading, caption: m[1], n: r.Plots, file: m[2]}
+			raw, e := os.ReadFile(p)
+			if e != nil {
+				err = fmt.Errorf("%s: %w", b, e)
+				return s
+			}
+			r.Refs = append(r.Refs, p)
+			ext := strings.ToLower(filepath.Ext(p))
+			var fig string
+			fig, err = r.plot(raw, ext == ".yaml" || ext == ".yml", b)
+			return "\n\n" + strings.TrimSpace(fig) + "\n\n"
 		})
 		if err != nil {
 			return "", err

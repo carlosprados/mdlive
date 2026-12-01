@@ -92,6 +92,15 @@ window.__mdliveCheck = (() => {
       if (!svg) { out.push({ name, why: "drew nothing: no picture on the page" }); continue; }
       const r = svg.getBoundingClientRect();
       if (r.width * r.height < 1) { out.push({ name, why: "drew nothing: its picture has no area" }); continue; }
+      if (fig.dataset.mdliveBlock === "plotly") {
+        // The plot is a WebGL canvas; the SVG over it holds only the legend
+        // and the hover labels.
+        const gl = [...fig.querySelectorAll("canvas")].some((c) => {
+          const b = c.getBoundingClientRect();
+          return b.width * b.height > 0;
+        });
+        if (!gl) out.push({ name, why: "drew nothing: no 3D picture on the page" });
+      }
       if (fig.dataset.mdliveBlock === "vega-lite") {
         const marks = [...svg.querySelectorAll(".role-mark > *")].filter((m) => {
           const b = m.getBoundingClientRect();
@@ -144,11 +153,17 @@ window.__mdliveCheck = (() => {
     return out;
   }
 
-  // ready: charts drawn (or failed), faces loaded.
+  // ready: charts and 3D plots drawn (or failed), faces loaded.
   async function ready() {
     await document.fonts.ready;
-    const charts = [...document.querySelectorAll('[data-mdlive-block="vega-lite"]')];
+    const charts = [...document.querySelectorAll('[data-mdlive-block="vega-lite"], [data-mdlive-block="plotly"]')];
     return charts.every((f) => f.dataset.mdliveDrawn === "1" || f.dataset.mdliveError);
+  }
+
+  // settle: two frames, so that size observers have run and marked what
+  // they are redrawing.
+  function settle() {
+    return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))));
   }
 
   function dark() { return document.body.classList.contains("quarto-dark"); }
@@ -156,13 +171,13 @@ window.__mdliveCheck = (() => {
   // toggle switches theme and clears the charts' drawn marks, so ready()
   // waits for the redraw.
   function toggle() {
-    document.querySelectorAll('[data-mdlive-block="vega-lite"]').forEach((f) => { f.dataset.mdliveDrawn = ""; });
+    document.querySelectorAll('[data-mdlive-block="vega-lite"], [data-mdlive-block="plotly"]').forEach((f) => { f.dataset.mdliveDrawn = ""; });
     const t = document.querySelector(".quarto-color-scheme-toggle");
     if (!t) return false;
     t.click();
     return true;
   }
 
-  return { contrast, blocks, fonts, overflow, ready, dark, toggle };
+  return { contrast, blocks, fonts, overflow, ready, settle, dark, toggle };
 })();
 true

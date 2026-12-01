@@ -88,7 +88,7 @@ doc.md ─► parse front matter, find blocks ─► render what renders at buil
 The author writes Markdown, not `.qmd`: mdlive owns the Quarto side, so a
 Quarto upgrade or a change of engine does not reach the document.
 
-Libraries (Vega 6, Vega-Lite 6, Vega-Embed 7 — the versions mdbrand draws with —, Plotly 2, the table component)
+Libraries (Vega 6, Vega-Lite 6, Vega-Embed 7 — the versions mdbrand draws with —, Plotly 4 (its gl3d bundle), the table component)
 are vendored into the binary with `//go:embed` at pinned versions, written
 beside the `.qmd` and referenced by relative path: `embed-resources` inlines
 them in `build`, the server serves them in `serve`. No page fetches a CDN.
@@ -105,7 +105,7 @@ A fenced block per kind, with attributes in the info string as in mdbrand.
 | ```` ```mermaid ```` | every Mermaid diagram type, rendered at build time | none (an SVG per theme) |
 | ```` ```table ```` | a data file or a Markdown table | search across rows, sort by any column |
 | ```` ```kpi ```` | key figures as cards | none |
-| ```` ```plot3d ```` | Plotly surface, scatter or mesh from data | rotate, zoom, hover |
+| ```` ```plotly ```` (or `plot3d`) | Plotly surface, scatter or mesh from data | rotate, zoom, hover |
 | ```` ```ojs ```` | Observable JS | anything; `serve` only |
 
 What the build does for each, and why:
@@ -117,7 +117,7 @@ What the build does for each, and why:
   3:1, darkened in the same hue when short.
 - **Locale** (mdbrand's invariant 20): Vega gets `config.locale` with
   d3-format and d3-time-format tables for the page's `lang`; Plotly its
-  locale; the table formats numbers by `lang`. A dated chart in a language
+  decimal and thousands marks (month names and the toolbar stay English); the table formats numbers by `lang`. A dated chart in a language
   with no tables stops rather than print English.
 - **Sizing for a screen**: a figure's text is measured in CSS px at the
   page's measure and held to a band (labels 11–16 px by default). D2's
@@ -159,7 +159,8 @@ What Quarto does not do, and mdlive must:
   The derivation is deterministic and tested, like mdbrand's darkened accent.
 - **Figures follow the switch.** Theming the page leaves every figure in the
   colours it was drawn with: a white chart in a dark page. Vega is embedded
-  again with the dark `config`; Plotly takes a `relayout`; Mermaid is drawn
+  again with the dark `config`; Plotly is drawn again with the
+  other template, keeping the camera the reader turned to; Mermaid is drawn
   again with its dark `themeVariables`; D2 is rendered twice at build time
   (light and dark SVGs, d2 has `dark-theme-overrides` for exactly this) and
   the switch shows one. D2's own `prefers-color-scheme` block follows the
