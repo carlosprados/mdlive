@@ -102,6 +102,55 @@ the build warns that the page was not checked; install it.
 Tables scroll sideways in their own box on a phone, and so does a chart wider
 than the screen; the page itself never does.
 
+## Presenting: slides
+
+Every page can be shown as slides: **P** or the *Presentar* button (bottom
+right), the arrows, space, PageDown or a clicker to step, **T** switches the
+theme, **Esc** returns to the page. The title block is the first slide, a `#`
+section its cover, each `##` section one slide, laid out at 1280 × 720 and
+zoomed to the screen. Charts, tables and 3D keep working on the slide. The
+URL carries the slide (`#slide-4`), so `mdlive serve` stays on it on save.
+
+mdbrand's deck syntax, so one source makes the PDF deck and the live one:
+
+````markdown
+---
+mdlive:
+  style: slides       # or mdbrand: {style: slides}: a talk
+---
+
+# A section           <!-- a cover slide -->
+
+## A slide
+
+:::: columns
+::: column
+left
+:::
+::: column
+::: incremental
+- revealed one per click
+- after the first
+:::
+:::
+::::
+
+. . .
+
+after a pause, on the next click
+
+::: notes
+what to say: never shown, on the page or on a slide
+:::
+````
+
+- **In a talk (`style: slides`), a slide that does not fit 1280 × 720 with
+  every step shown stops the build**, by number, title and pixels: split it
+  with another `##` or cut it. A page that is not a talk may be presented too;
+  a long section then scrolls on its slide.
+- Figures keep their page size on a slide: give a chart a `height` that fits.
+- Start from `mdlive example charla`.
+
 ## Tables and data
 
 Every table on the page sorts by any column (click a header: ascending,

@@ -17,6 +17,7 @@ mdlive build report.md                    # report.html: one file, works offline
 mdlive serve report.md                    # served here, rebuilt on every save
 mdlive serve report.md --browser vivaldi  # chrome, chromium, vivaldi, firefox, brave, edge
 mdlive example informe                    # a worked page and its data/, to start from
+mdlive example charla                     # a talk: P presents the page as slides
 mdlive doctor                             # what it needs, and how to install it
 mdlive skill install                      # teach an AI agent to drive it
 ```
