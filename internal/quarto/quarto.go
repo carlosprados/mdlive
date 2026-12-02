@@ -369,6 +369,14 @@ const luaFilter = `function Meta(m)
   return m
 end
 
+-- A pause (. . . on its own line, mdbrand's syntax for a deck) printed as
+-- three dots on the page; it becomes a mark the slides step through.
+function Para(p)
+  if pandoc.utils.stringify(p) == ". . ." then
+    return pandoc.Div({}, pandoc.Attr("", {"mdlive-pause"}))
+  end
+end
+
 function Table(t)
   for i, cs in ipairs(t.colspecs) do
     t.colspecs[i] = {cs[1], pandoc.ColWidthDefault}

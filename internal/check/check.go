@@ -23,6 +23,9 @@ var script string
 // Widths the page must fit: a phone and a laptop.
 var Widths = []int64{390, 1280}
 
+// SlideW and SlideH are the screen a slide is laid out for (see present.js).
+const SlideW, SlideH = 1280, 720
+
 const height = 900
 
 type contrastFinding struct {
@@ -148,6 +151,12 @@ func Run(br *browser.Browser, pageURL string) ([]string, error) {
 		}
 	}
 
+	slides, err := checkSlides(page)
+	if err != nil {
+		return nil, err
+	}
+	problems = append(problems, slides...)
+
 	own := ""
 	if u, err := url.Parse(pageURL); err == nil {
 		own = u.Host
@@ -180,6 +189,65 @@ func Run(br *browser.Browser, pageURL string) ([]string, error) {
 		add("the page fetches %s when it opens: offline, or on another machine, that is missing. Fix: download it beside the source and link the file", u)
 	}
 	return problems, nil
+}
+
+// checkSlides holds a talk (style: slides) to the screen: every slide, each
+// step shown, must fit 1280 × 720, the size the slides are laid out at and
+// zoomed from. A page that is not a talk may be shown as slides too, and a
+// long section then scrolls; nothing is measured for it. Overflow is layout,
+// the same in either theme, so it is measured in one.
+func checkSlides(page *browser.Page) ([]string, error) {
+	var deck bool
+	if err := page.Eval("!!(window.__mdlivePresent && __mdlivePresent.deck)", &deck, 5*time.Second); err != nil || !deck {
+		return nil, err
+	}
+	if err := page.Resize(SlideW, SlideH); err != nil {
+		return nil, err
+	}
+	var n int
+	if err := page.Eval("__mdlivePresent.count()", &n, 5*time.Second); err != nil {
+		return nil, err
+	}
+	var out []string
+	for i := 0; i < n; i++ {
+		var shown, settled bool
+		if err := page.Eval(fmt.Sprintf("__mdlivePresent.show(%d)", i), &shown, 5*time.Second); err != nil {
+			return nil, err
+		}
+		if err := page.Eval("__mdliveCheck.settle()", &settled, 5*time.Second); err != nil {
+			return nil, err
+		}
+		if err := waitReady(page); err != nil {
+			out = append(out, fmt.Sprintf("slide %d: the charts did not redraw in 15 s: %v", i+1, err))
+		}
+		var m struct {
+			Title       string
+			Down, Right int
+		}
+		js := fmt.Sprintf(`(() => { const m = document.querySelector("main");
+			return {Title: __mdlivePresent.title(%d) || "",
+				Down: Math.round(m.scrollHeight - m.clientHeight),
+				Right: Math.round(m.scrollWidth - m.clientWidth)}; })()`, i)
+		if err := page.Eval(js, &m, 5*time.Second); err != nil {
+			return nil, err
+		}
+		var over []string
+		if m.Down > 1 {
+			over = append(over, fmt.Sprintf("%d px past the bottom", m.Down))
+		}
+		if m.Right > 1 {
+			over = append(over, fmt.Sprintf("%d px past the right edge", m.Right))
+		}
+		if len(over) > 0 {
+			out = append(out, fmt.Sprintf("slide %d %q runs %s of the %d × %d screen, with every step shown. Fix: split it with another ##, cut it, or make its figure smaller",
+				i+1, m.Title, strings.Join(over, " and "), SlideW, SlideH))
+		}
+	}
+	var done bool
+	if err := page.Eval("__mdlivePresent.exit()", &done, 5*time.Second); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func waitReady(page *browser.Page) error {

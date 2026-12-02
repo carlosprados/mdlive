@@ -22,6 +22,9 @@ type Doc struct {
 	// Data is mdlive.data, else mdbrand.data: the data roots that replace
 	// data/ beside the source.
 	Data []data.Root
+	// Deck is style: slides under mdlive or mdbrand: the source is a talk,
+	// and every slide must fit the screen.
+	Deck bool
 }
 
 // Read loads path.
@@ -46,6 +49,9 @@ func Read(path string) (*Doc, error) {
 		if m, ok := d.Meta[key].(map[string]any); ok {
 			if b, ok := m["brand"].(string); ok && b != "" {
 				d.Brand = b
+			}
+			if s, ok := m["style"].(string); ok && s != "" {
+				d.Deck = s == "slides"
 			}
 			if v, ok := m["data"]; ok {
 				roots, err := dataRoots(v)

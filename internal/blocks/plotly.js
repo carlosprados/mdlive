@@ -77,8 +77,12 @@
     var width = el.clientWidth;
     new ResizeObserver(function () {
       if (el.clientWidth === width) return;
+      var was = width;
       width = el.clientWidth;
-      if ((width < NARROW) !== el.mdliveNarrow) { drawOne(fig, true); return; }
+      if (width === 0) return; // hidden: another slide, drawn when shown
+      // Drawn while hidden (the page opened on another slide), Plotly could
+      // not measure its labels and left the colour bar's out: draw anew.
+      if (was === 0 || (width < NARROW) !== el.mdliveNarrow) { drawOne(fig, true); return; }
       fig.dataset.mdliveDrawn = "";
       Plotly.Plots.resize(el).then(function () { fig.dataset.mdliveDrawn = "1"; });
     }).observe(el);

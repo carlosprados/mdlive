@@ -245,6 +245,21 @@ testdata/               fixtures that must come out clean; traps/ that must fail
    libraries shared between pages instead of inlined in each; agreed with
    that site's maintainer.
 
+## Presenting
+
+- **decided** Any page can be presented: P or a button shows it as slides,
+  Esc returns. Not a second format (Quarto's reveal.js would need the brand,
+  the themes, the blocks and the check redone): the slide is the page's own
+  elements, one set at a time, laid out at 1280 × 720 and zoomed to the
+  screen. The title block is the first slide, a `#` section a cover, a `##`
+  section a slide: mdbrand's deck syntax, with its columns, pauses,
+  incremental lists and notes, so one source makes both decks.
+- **decided** A source that says `style: slides` (under `mdlive` or
+  `mdbrand`) is a talk, and the browser check holds every slide, each step
+  shown, to 1280 × 720. Any other page may overflow a slide; it scrolls.
+- Known: figures keep their page size and label size on a slide; a speaker
+  view (notes and the next slide in another window) is not built yet.
+
 ## Settled after the first review
 
 - **decided** The table is a component of our own, in VanJS: sort by any
