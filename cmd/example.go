@@ -30,6 +30,8 @@ var catalogue = []example{
 		"{{data…}} in the text and the title, ```table filtered, picked, sorted and totalled, a file linked whole, a chart by name"},
 	{"arquitectura", "an architecture page with diagrams",
 		"d2 with containers and shapes, a Mermaid sequence and a state diagram, each drawn per theme"},
+	{"charla", "a talk to present from the page, same syntax as mdbrand's decks",
+		"style: slides, # covers and ## slides, kpi, a chart with a slider, columns, incremental points, a pause, notes, 3D, d2"},
 	{"superficie", "a 3D figure to rotate",
 		"a Plotly surface built from a CSV's rows, a 3D scatter coloured by a column"},
 }
