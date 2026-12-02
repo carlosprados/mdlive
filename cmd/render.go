@@ -47,7 +47,7 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 	page.Body = r.Body
 	o := quarto.Options{Doc: page, Brand: b, Mode: mode, Work: work, AfterBody: afterBody,
 		Libraries: []string{assets.Van}}
-	o.AfterBody = blocks.TableScript(lang) + o.AfterBody
+	o.AfterBody = blocks.TableScript(lang) + blocks.PresentScript(lang, d.Deck) + o.AfterBody
 	if r.Plots > 0 {
 		o.Libraries = append(o.Libraries, assets.Plotly)
 		cfg, err := blocks.PlotlyTheme(b, lang)
