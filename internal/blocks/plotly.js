@@ -18,6 +18,8 @@
     el.mdliveNarrow = narrow;
     if (!layout.template) layout.template = cfg[dark() ? "dark" : "light"];
     if (!layout.separators) layout.separators = cfg.separators;
+    // A slide with room left grows the figure (see present.js).
+    if (fig.mdliveBase && fig.dataset.mdliveGrow) layout.height = fig.mdliveBase + (+fig.dataset.mdliveGrow);
     if (narrow) {
       layout.margin = Object.assign({ l: 0, r: 0, t: 10, b: 0 }, layout.margin);
       spec.data.forEach(function (t) {
@@ -63,6 +65,7 @@
         el.mdliveWatched = true;
         watch(fig, el);
       }
+      if (!fig.mdliveBase) fig.mdliveBase = el._fullLayout.height;
       fig.dataset.mdliveDrawn = "1";
     }).catch(function (e) {
       fig.dataset.mdliveError = String(e);
@@ -88,6 +91,12 @@
     }).observe(el);
   }
 
+  function grow(fig) {
+    var el = fig.querySelector(".mdlive-view");
+    if (!fig.mdliveBase || !el._fullLayout) return;
+    Plotly.relayout(el, { height: fig.mdliveBase + (+fig.dataset.mdliveGrow || 0) });
+  }
+
   function draw() {
     document.querySelectorAll('[data-mdlive-block="plotly"]').forEach(function (f) { drawOne(f, false); });
   }
@@ -99,6 +108,9 @@
   function start() {
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(maybe);
     new MutationObserver(maybe).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    document.querySelectorAll('[data-mdlive-block="plotly"]').forEach(function (fig) {
+      fig.addEventListener("mdlive-grow", function () { grow(fig); });
+    });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();

@@ -270,7 +270,12 @@ testdata/               fixtures that must come out clean; traps/ that must fail
   so it works from disk; it greets the page every second, so a page reloaded
   by serve finds it again. No live picture of the next slide: that loads the
   whole page twice, charts and all, to say what its title says.
-- Known: figures keep their page size and label size on a slide.
+- **decided** On a slide with room left, Vega-Lite and Plotly charts in
+  the flow share it, growing their own height (a Vega view's height, a
+  Plotly relayout), never redrawn from nothing; back on the page they are
+  their written size. D2 and Mermaid keep theirs: their labels are
+  measured at that size.
+- Known: chart labels keep their page size on a slide.
 
 ## Settled after the first review
 

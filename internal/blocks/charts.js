@@ -38,6 +38,11 @@
         if (mine !== gen) { r.finalize(); return; }
         r.fig = fig;
         views.push(r);
+        fig.mdliveView = r.view;
+        // Its height as written, before a slide grows it (a concat or a
+        // facet has no single height: it keeps its size).
+        try { fig.mdliveBase = r.view.height(); } catch (e) { fig.mdliveBase = 0; }
+        grow(fig);
         fig.dataset.mdliveDrawn = "1";
       }).catch(function (e) {
         fig.dataset.mdliveError = String(e);
@@ -45,6 +50,12 @@
         console.error("mdlive:", fig.dataset.mdliveName, e);
       });
     });
+  }
+  // A slide with room left grows its chart (see present.js).
+  function grow(fig) {
+    var v = fig.mdliveView;
+    if (!v || !fig.mdliveBase) return;
+    v.height(fig.mdliveBase + (+fig.dataset.mdliveGrow || 0)).runAsync();
   }
   var last = null;
   function maybe() {
@@ -56,6 +67,9 @@
     // load, they are laid out for the fallback face and overlap or clip.
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(maybe);
     new MutationObserver(maybe).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    document.querySelectorAll('[data-mdlive-block="vega-lite"]').forEach(function (fig) {
+      fig.addEventListener("mdlive-grow", function () { grow(fig); });
+    });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
