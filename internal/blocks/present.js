@@ -318,7 +318,7 @@
   function tell() {
     if (!speaker || speaker.closed) return;
     var s = slides[at], nx = slides[at + 1], cs = getComputedStyle(document.body);
-    speaker.postMessage({ mdlive: "slide", on: on, i: at + 1, n: slides.length, step: step, steps: s.steps,
+    speaker.postMessage({ mdlive: "slide", on: on, i: at + 1, n: slides.length, step: step, steps: s.steps, duration: cfg.duration || 0,
       title: s.title, notes: s.notes, next: nx ? nx.title : "", nextText: nx ? nx.text : "",
       colors: { bg: cs.backgroundColor, fg: cs.color,
         brand: cs.getPropertyValue("--mdlive-brand").trim(), muted: cs.getPropertyValue("--mdlive-muted").trim() } }, "*");
@@ -345,17 +345,18 @@
       'header{display:flex;gap:1.5rem;align-items:baseline;padding:.8rem 1.4rem;border-bottom:1px solid var(--muted)}' +
       '#count{font-size:1.6rem;font-weight:600;color:var(--brand)}#step{color:var(--muted)}' +
       '#timer{margin-left:auto;font-size:1.6rem;font-variant-numeric:tabular-nums}#clock{color:var(--muted);font-variant-numeric:tabular-nums}' +
+      '#pace{font-variant-numeric:tabular-nums;color:var(--muted)}#pace.behind,#timer.over{color:#e5534b}#pace.ahead{color:#57ab5a}' +
       'button{font:inherit;font-size:.8rem;color:var(--fg);background:none;border:1px solid var(--muted);border-radius:.3rem;padding:.15rem .6rem;cursor:pointer}' +
       'main{padding:1rem 1.4rem;overflow:auto}h1{font-size:1.2rem;color:var(--muted);font-weight:500;margin:0 0 .6rem}' +
       '#notes{font-size:1.5rem}#notes p{margin:0 0 .7em}#notes.none{color:var(--muted);font-style:italic;font-size:1.1rem}' +
       'footer{padding:.8rem 1.4rem;border-top:1px solid var(--muted);color:var(--muted)}#next b{color:var(--fg)}' +
       '</style></head><body id="mdlive-speaker"><header><span id="count">–</span><span id="step"></span>' +
-      '<span id="timer">0:00</span><button id="reset" type="button"></button><span id="clock"></span></header>' +
+      '<span id="timer">0:00</span><span id="pace"></span><button id="reset" type="button"></button><span id="clock"></span></header>' +
       '<main><h1 id="title"></h1><div id="notes"></div></main><footer id="next"></footer><script>(' + speakerScript + ')(' + W + ');<\/script></body></html>';
   }
   // Runs in the speaker's window, not here: it shares nothing but messages.
   function speakerScript(W) {
-    var t0 = null, $ = function (id) { return document.getElementById(id); };
+    var t0 = null, last = null, $ = function (id) { return document.getElementById(id); };
     var esc = function (s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); };
     $("reset").textContent = W.reset;
     $("reset").onclick = function () { t0 = Date.now(); tick(); };
@@ -363,12 +364,29 @@
       var now = new Date();
       $("clock").textContent = now.toLocaleTimeString(document.documentElement.lang, { hour: "2-digit", minute: "2-digit" });
       var s = t0 ? Math.floor((Date.now() - t0) / 1000) : 0;
+      $("timer").textContent = clock(s);
+      pace(s);
+    }
+    function clock(s) {
+      s = Math.round(Math.abs(s));
       var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60;
-      $("timer").textContent = (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (ss < 10 ? "0" : "") + ss;
+      return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (ss < 10 ? "0" : "") + ss;
+    }
+    // With a duration, the time this slide should start at is its share of
+    // the talk: behind or ahead of it shows, within half a minute is on time.
+    function pace(s) {
+      var p = $("pace"), d = last;
+      if (!d || !d.on || !d.duration) { p.textContent = ""; $("timer").className = ""; return; }
+      var total = d.duration * 60, due = total * (d.i - 1) / d.n, late = s - due;
+      $("timer").className = s > total ? "over" : "";
+      p.className = late > 30 ? "behind" : late < -30 ? "ahead" : "";
+      p.textContent = W.target + " " + clock(total) + " · " +
+        (late > 30 ? W.behind + " " + clock(late) : late < -30 ? W.ahead + " " + clock(late) : W.onTime);
     }
     addEventListener("message", function (e) {
       var d = e.data;
       if (!d || d.mdlive !== "slide" || e.source !== opener) return;
+      last = d;
       var r = document.documentElement.style;
       ["bg", "fg", "muted", "brand"].forEach(function (k) { if (d.colors[k]) r.setProperty("--" + k, d.colors[k]); });
       if (!d.on) {

@@ -123,6 +123,7 @@ mdbrand's deck syntax, so one source makes the PDF deck and the live one:
 ---
 mdlive:
   style: slides       # or mdbrand: {style: slides}: a talk
+  duration: 20        # minutes, mdlive only: the speaker's window keeps pace
 ---
 
 # A section           <!-- a cover slide -->
@@ -169,6 +170,9 @@ code whose lines light up group by group, one click each (reveal's syntax)
   the clock and the slide and step. Keys work in either window. It works from
   the `.html` on disk and under `mdlive serve`, where it finds the page again
   after each reload; allow pop-ups for the page if the browser blocks it.
+  With `duration:` it also says whether you run behind or ahead of the time
+  this slide should start at (its share of the talk), red or green past half
+  a minute, and the timer turns red past the end.
 - `code-line-numbers="1-3|5|7-9"` on a code block numbers its lines and, on
   a slide, lights one group per click, the rest dimmed; a leading `|`
   starts with every line lit. On the page every line reads. A group that is

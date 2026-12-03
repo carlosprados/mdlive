@@ -25,6 +25,10 @@ type Doc struct {
 	// Deck is style: slides under mdlive or mdbrand: the source is a talk,
 	// and every slide must fit the screen.
 	Deck bool
+	// Duration is mdlive.duration, the talk's length in minutes: the
+	// speaker's window paces the slides against it. 0 is none. Only under
+	// mdlive: mdbrand does not know the key.
+	Duration float64
 }
 
 // Read loads path.
@@ -53,6 +57,13 @@ func Read(path string) (*Doc, error) {
 			if s, ok := m["style"].(string); ok && s != "" {
 				d.Deck = s == "slides"
 			}
+			if v, ok := m["duration"]; ok && key == "mdlive" {
+				min, err := minutes(v)
+				if err != nil {
+					return nil, fmt.Errorf("%s: mdlive.duration: %w", path, err)
+				}
+				d.Duration = min
+			}
 			if v, ok := m["data"]; ok {
 				roots, err := dataRoots(v)
 				if err != nil {
@@ -64,6 +75,23 @@ func Read(path string) (*Doc, error) {
 		delete(d.Meta, key)
 	}
 	return d, nil
+}
+
+// minutes reads a talk's length: a number of minutes, more than none.
+func minutes(v any) (float64, error) {
+	var f float64
+	switch x := v.(type) {
+	case int:
+		f = float64(x)
+	case float64:
+		f = x
+	default:
+		return 0, fmt.Errorf("%v is not a number of minutes. Fix: write the talk's length in minutes, as duration: 20", v)
+	}
+	if f <= 0 {
+		return 0, fmt.Errorf("%v minutes is no talk. Fix: write the talk's length in minutes, as duration: 20", v)
+	}
+	return f, nil
 }
 
 // split separates a leading "---" YAML block from the rest.
