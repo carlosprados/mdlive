@@ -271,6 +271,11 @@ testdata/               fixtures that must come out clean; traps/ that must fail
   so it works from disk; it greets the page every second, so a page reloaded
   by serve finds it again. No live picture of the next slide: that loads the
   whole page twice, charts and all, to say what its title says.
+- **decided** Code steps line by line with reveal's and Quarto's
+  `code-line-numbers="1-3|5"`, so a reveal source works as written. Quarto's
+  HTML keeps only the numbering, so a filter that runs before Quarto's keeps
+  the groups; a group that is not lines stops in Go, since an error in a
+  filter does not stop quarto render.
 - **decided** On a slide with room left, Vega-Lite and Plotly charts in
   the flow share it, growing their own height (a Vega view's height, a
   Plotly relayout), never redrawn from nothing; back on the page they are

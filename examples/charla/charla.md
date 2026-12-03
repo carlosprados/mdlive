@@ -124,3 +124,24 @@ pasarela -> broker: telemetría
 broker -> almacen
 almacen -> informe: mensual
 ```
+
+## Cómo llega una lectura
+
+```{.go code-line-numbers="1-4|6-8|10"}
+func ingest(ctx context.Context, msg Message) error {
+	reading, err := decode(msg.Payload)
+	if err != nil {
+		return fmt.Errorf("gateway %s: %w", msg.Gateway, err)
+	}
+
+	if reading.Value < minValid || reading.Value > maxValid {
+		return errOutOfRange
+	}
+
+	return store.Append(ctx, msg.Gateway, reading)
+}
+```
+
+::: notes
+Un clic por bloque: primero se decodifica, luego se filtra, al final se guarda.
+:::

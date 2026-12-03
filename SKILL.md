@@ -148,6 +148,10 @@ after a pause, on the next click
 ::: notes
 what to say: never shown, on the page or on a slide
 :::
+
+```{.go code-line-numbers="1-3|5|7-9"}
+code whose lines light up group by group, one click each (reveal's syntax)
+```
 ````
 
 - A slide too long for the screen shrinks its text to fit, down to 18 px
@@ -165,6 +169,10 @@ what to say: never shown, on the page or on a slide
   the clock and the slide and step. Keys work in either window. It works from
   the `.html` on disk and under `mdlive serve`, where it finds the page again
   after each reload; allow pop-ups for the page if the browser blocks it.
+- `code-line-numbers="1-3|5|7-9"` on a code block numbers its lines and, on
+  a slide, lights one group per click, the rest dimmed; a leading `|`
+  starts with every line lit. On the page every line reads. A group that is
+  not lines (`1-3|x`) stops the build.
 - A Vega-Lite or Plotly chart grows on its slide to fill the height left,
   and is back at its page size on the page; one in a column, or a D2 or
   Mermaid diagram, keeps its size.
