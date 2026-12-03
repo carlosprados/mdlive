@@ -271,6 +271,10 @@ testdata/               fixtures that must come out clean; traps/ that must fail
   so it works from disk; it greets the page every second, so a page reloaded
   by serve finds it again. No live picture of the next slide: that loads the
   whole page twice, charts and all, to say what its title says.
+- **decided** `mdlive.duration` (minutes, under mdlive only: mdbrand stops
+  on a key it does not know) paces the talk in the speaker's window: each
+  slide is due at its share of the time. Anything but a positive number
+  stops.
 - **decided** Code steps line by line with reveal's and Quarto's
   `code-line-numbers="1-3|5"`, so a reveal source works as written. Quarto's
   HTML keeps only the numbering, so a filter that runs before Quarto's keeps

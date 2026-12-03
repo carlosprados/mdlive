@@ -7,11 +7,13 @@ lang: es
 mdlive:
   brand: none
   style: slides            # a talk: every slide must fit the screen, or the build stops
+  duration: 10             # minutes: the speaker's window (S) says if you run behind
 ---
 
 <!-- The same syntax as mdbrand's decks (mdbrand example charla): # opens a
 section with a cover, ## is one slide. P or the button presents, the arrows
-or a clicker step through, T switches the theme, Esc returns to the page. -->
+or a clicker step through, S opens the speaker's notes, O every slide, ?
+the keys, Esc returns to the page. -->
 
 # Dónde estamos
 

@@ -49,3 +49,27 @@ func TestNoFrontMatter(t *testing.T) {
 		t.Errorf("a rule mid-document was taken for front matter: %q %v", d.Body, d.Meta)
 	}
 }
+
+// A talk's minutes come from mdlive: only; anything but a positive number
+// stops, since the speaker's pace would otherwise be wrong without a word.
+func TestDuration(t *testing.T) {
+	for src, want := range map[string]float64{
+		"mdlive: {duration: 20}":               20,
+		"mdlive: {duration: 7.5}":              7.5,
+		"mdbrand: {duration: 20}":              0,
+		"mdbrand: {style: slides}\nmdlive: {}": 0,
+	} {
+		d, err := Read(write(t, "---\n"+src+"\n---\n"))
+		if err != nil {
+			t.Fatalf("%s: %v", src, err)
+		}
+		if d.Duration != want {
+			t.Errorf("%s: duration %v, want %v", src, d.Duration, want)
+		}
+	}
+	for _, src := range []string{"mdlive: {duration: veinte}", "mdlive: {duration: 0}", "mdlive: {duration: -5}"} {
+		if _, err := Read(write(t, "---\n"+src+"\n---\n")); err == nil {
+			t.Errorf("%s: read without an error", src)
+		}
+	}
+}

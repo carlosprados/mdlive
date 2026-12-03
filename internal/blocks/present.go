@@ -12,13 +12,14 @@ var presentScript string
 // section, the title block first. P starts it in the window, F fills the screen, S opens the speaker's
 // notes in another window, Esc ends it. deck says the
 // source is a talk (style: slides): the browser check then holds every slide
-// to the screen.
-func PresentScript(lang string, deck bool) string {
+// to the screen. duration is the talk's minutes, for the speaker's pace.
+func PresentScript(lang string, deck bool, duration float64) string {
 	words := map[string]any{
 		"present": "Present", "key": "P presents, F full screen, S speaker's notes, ? keys, Esc returns to the page",
 		"speaker": "Speaker's notes", "none": "No notes on this slide", "next": "Next", "last": "Last slide",
 		"reset": "Reset", "step": "step", "closed": "The slides are closed: P or S on the page",
 		"overview": "All slides", "helpTitle": "Keys",
+		"target": "target", "behind": "behind", "ahead": "ahead", "onTime": "on time",
 		"help": [][2]string{
 			{"P", "Present in the window"}, {"F", "Full screen"},
 			{"→ Space PgDn", "Next"}, {"← PgUp", "Back"}, {"Home End", "First, last slide"},
@@ -33,6 +34,7 @@ func PresentScript(lang string, deck bool) string {
 			"speaker": "Notas del ponente", "none": "Sin notas en esta diapositiva", "next": "Siguiente", "last": "Última diapositiva",
 			"reset": "Reiniciar", "step": "paso", "closed": "La presentación está cerrada: P o S en la página",
 			"overview": "Todas las diapositivas", "helpTitle": "Teclas",
+			"target": "objetivo", "behind": "tarde", "ahead": "adelantado", "onTime": "a tiempo",
 			"help": [][2]string{
 				{"P", "Presentar en la ventana"}, {"F", "Pantalla completa"},
 				{"→ Espacio AvPág", "Siguiente"}, {"← RePág", "Anterior"}, {"Inicio Fin", "Primera, última"},
@@ -42,6 +44,6 @@ func PresentScript(lang string, deck bool) string {
 			},
 		}
 	}
-	cfg, _ := json.Marshal(map[string]any{"deck": deck, "words": words})
+	cfg, _ := json.Marshal(map[string]any{"deck": deck, "duration": duration, "words": words})
 	return `<script type="application/json" id="mdlive-present-config">` + string(cfg) + "</script>\n" + presentScript
 }
