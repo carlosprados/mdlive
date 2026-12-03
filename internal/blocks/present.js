@@ -15,6 +15,7 @@
   var speaker = null; // the speaker's window, once S opened it
   var blank = null, typed = "", typedAt = 0, laser = false, bar, veil, dot, jump, trail, trace = [], tracing = false;
   var ov = null, ovAt = 0, help = null;
+  var ink = null, drawing = false, strokes = {}, pen = null; // D: drawing on the slide
 
   function isSection(el, level) {
     return el.tagName === "SECTION" && el.classList.contains("level" + level);
@@ -287,6 +288,7 @@
     ui.textContent = (at + 1) + " / " + slides.length;
     bar.style.width = (slides.length > 1 ? at / (slides.length - 1) * 100 : 100) + "%";
     tell();
+    paint();
     history.replaceState(null, "", "#slide-" + (at + 1));
     // Charts follow the window's size; a slide's box is not the column's.
     // Redrawn, a chart may change height: fit the text again.
@@ -335,6 +337,7 @@
     backdrop();
     setBlank(null);
     setLaser(false);
+    setDraw(false);
     grow(); // back to the page's size
     history.replaceState(null, "", location.pathname + location.search);
     if (document.fullscreenElement) { leaving = true; document.exitFullscreen(); }
@@ -475,9 +478,47 @@
     veil.hidden = !c;
     if (c) veil.style.background = c;
   }
+  // D draws on the slide with a mouse, a pen or a finger; C wipes the
+  // slide. Strokes belong to their slide and are kept in its own
+  // coordinates, so they stay put on a resize and come back with it.
+  function setDraw(v) {
+    drawing = v;
+    if (v) setLaser(false);
+    document.body.classList.toggle("mdlive-drawing", v);
+    paint();
+  }
+  function toSlide(e) {
+    var r = main.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+  }
+  function paint() {
+    var dpr = devicePixelRatio || 1, c = ink.getContext("2d");
+    if (ink.width !== innerWidth * dpr || ink.height !== innerHeight * dpr) {
+      ink.width = innerWidth * dpr;
+      ink.height = innerHeight * dpr;
+    }
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, innerWidth, innerHeight);
+    if (!on) return;
+    var r = main.getBoundingClientRect();
+    c.lineCap = c.lineJoin = "round";
+    c.strokeStyle = getComputedStyle(document.body).getPropertyValue("--mdlive-brand").trim() || "#e5534b";
+    c.lineWidth = Math.max(2, 4 * r.width / W);
+    (strokes[at] || []).forEach(function (line) {
+      c.beginPath();
+      line.forEach(function (p, i) {
+        var x = r.left + p.x * r.width, y = r.top + p.y * r.height;
+        if (i) c.lineTo(x, y); else c.moveTo(x, y);
+      });
+      if (line.length === 1) c.lineTo(r.left + line[0].x * r.width + 0.1, r.top + line[0].y * r.height);
+      c.stroke();
+    });
+  }
+
   // L turns the pointer into a dot the back of the room can see.
   function setLaser(v) {
     laser = v;
+    if (v && drawing) setDraw(false);
     document.body.classList.toggle("mdlive-laser", v);
     if (!v) { dot.hidden = true; trace = []; }
     trail.hidden = !v;
@@ -629,6 +670,8 @@
       case "w": case "W": case ",": setBlank("#fff"); return true;
       case "l": case "L": setLaser(!laser); return true;
       case "o": case "O": overview(true); return true;
+      case "d": case "D": setDraw(!drawing); return true;
+      case "c": case "C": delete strokes[at]; paint(); return true;
       case "ArrowRight": case "ArrowDown": case "PageDown": case " ": case "Enter": case "n":
         next(); return true;
       case "ArrowLeft": case "ArrowUp": case "PageUp": case "Backspace":
@@ -677,6 +720,24 @@
     trail = document.createElement("canvas");
     trail.className = "mdlive-present-trail";
     trail.hidden = true;
+    ink = document.createElement("canvas");
+    ink.className = "mdlive-present-ink";
+    ink.setAttribute("aria-hidden", "true");
+    document.body.appendChild(ink);
+    ink.addEventListener("pointerdown", function (e) {
+      if (!drawing) return;
+      e.preventDefault();
+      try { ink.setPointerCapture(e.pointerId); } catch (x) { /* a pointer already gone */ }
+      pen = [toSlide(e)];
+      (strokes[at] = strokes[at] || []).push(pen);
+      paint();
+    });
+    ink.addEventListener("pointermove", function (e) {
+      if (!pen) return;
+      pen.push(toSlide(e));
+      paint();
+    });
+    ["pointerup", "pointercancel"].forEach(function (t) { ink.addEventListener(t, function () { pen = null; }); });
     jump = document.createElement("div");
     jump.className = "mdlive-present-jump";
     jump.hidden = true;
@@ -697,7 +758,7 @@
     button.addEventListener("click", function () { enter(0); });
     document.body.appendChild(button);
     addEventListener("keydown", key);
-    addEventListener("resize", function () { if (on) fit(); });
+    addEventListener("resize", function () { if (on) { fit(); paint(); } });
     addEventListener("message", heard);
     document.addEventListener("fullscreenchange", function () {
       if (document.fullscreenElement) return;
@@ -845,6 +906,11 @@ body.mdlive-present .mdlive-present-overview:not([hidden]) {
   font: inherit; font-size: .85em; border-radius: 4px;
   border: 1px solid var(--mdlive-brand-rule); color: var(--mdlive-brand); background: none;
 }
+.mdlive-present-ink { display: none; }
+body.mdlive-present .mdlive-present-ink {
+  display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1002; pointer-events: none;
+}
+body.mdlive-present.mdlive-drawing .mdlive-present-ink { pointer-events: auto; cursor: crosshair; touch-action: none; }
 .mdlive-present-bar, .mdlive-present-veil, .mdlive-present-laser, .mdlive-present-jump, .mdlive-present-trail { display: none; }
 body.mdlive-present .mdlive-present-trail:not([hidden]) {
   display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1004; pointer-events: none;

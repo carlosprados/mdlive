@@ -110,7 +110,8 @@ space, PageDown or a clicker step, **T** switches the theme, **S** opens the
 speaker's notes, **Esc** returns to the page. On a slide: **B** or **.**
 blacks the screen and **W** or **,** whitens it (any key brings it back),
 a number then **Enter** goes to that slide, **L** turns the pointer into a
-laser dot with a fading trail, **O** shows every slide to jump to one, **?**
+laser dot with a fading trail, **D** draws on the slide (mouse, pen or
+finger; **C** wipes it), **O** shows every slide to jump to one, **?**
 lists the keys; a bar along the bottom shows how far the talk has gone, and
 the brand's logo opens the title slide. The title block is the first slide, a `#`
 section its cover, each `##` section one slide, laid out at 1280 × 720 and
