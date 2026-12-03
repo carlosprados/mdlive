@@ -24,7 +24,7 @@ func PresentScript(lang string, deck bool, duration float64) string {
 			{"P", "Present in the window"}, {"F", "Full screen"},
 			{"→ Space PgDn", "Next"}, {"← PgUp", "Back"}, {"Home End", "First, last slide"},
 			{"12 Enter", "Go to slide 12"}, {"O", "All slides"}, {"S", "Speaker's notes"},
-			{"B W", "Black or white screen"}, {"L", "Laser pointer"}, {"T", "Light or dark"},
+			{"B W", "Black or white screen"}, {"L", "Laser pointer"}, {"D", "Draw on the slide"}, {"C", "Wipe the drawing"}, {"T", "Light or dark"},
 			{"?", "These keys"}, {"Esc", "Back to the page"},
 		},
 	}
@@ -39,7 +39,7 @@ func PresentScript(lang string, deck bool, duration float64) string {
 				{"P", "Presentar en la ventana"}, {"F", "Pantalla completa"},
 				{"→ Espacio AvPág", "Siguiente"}, {"← RePág", "Anterior"}, {"Inicio Fin", "Primera, última"},
 				{"12 Intro", "Ir a la diapositiva 12"}, {"O", "Todas las diapositivas"}, {"S", "Notas del ponente"},
-				{"B W", "Pantalla en negro o en blanco"}, {"L", "Puntero láser"}, {"T", "Tema claro u oscuro"},
+				{"B W", "Pantalla en negro o en blanco"}, {"L", "Puntero láser"}, {"D", "Dibujar en la diapositiva"}, {"C", "Borrar el dibujo"}, {"T", "Tema claro u oscuro"},
 				{"?", "Estas teclas"}, {"Esc", "Volver a la página"},
 			},
 		}
