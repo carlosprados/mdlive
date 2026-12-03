@@ -231,6 +231,39 @@
     if (by) main.scrollTop += by / k;
   }
 
+  // backdrop gives the slide the background its heading asked for, in
+  // reveal's syntax: ## Title {background-color="#0b3d91"} or
+  // {background-image="photo.jpg" background-opacity="0.5"}.
+  function backdrop() {
+    var s = on && slides[at], sec = s ? (s.kind === "slide" ? s.body[0] : s.kind === "cover" ? s.show[0] : null) : null;
+    var get = function (a) { return sec && sec.getAttribute("data-background-" + a); };
+    var color = get("color"), img = get("image"), st = main.style;
+    main.classList.toggle("mdlive-bg", !!(color || img));
+    st.setProperty("--mdlive-bg-color", color || "");
+    st.setProperty("--mdlive-bg-image", img ? 'url("' + img.replace(/"/g, "%22") + '")' : "none");
+    st.setProperty("--mdlive-bg-size", get("size") || "cover");
+    st.setProperty("--mdlive-bg-position", get("position") || "center");
+    st.setProperty("--mdlive-bg-opacity", get("opacity") || "1");
+    // On a colour the words take white or near black, whichever reads
+    // more: a colour is measured, so the text never sinks into it. On a
+    // picture they keep the theme's (the check warns, see check.go).
+    var fg = color && !img ? ink(color) : "";
+    main.classList.toggle("mdlive-bg-ink", !!fg);
+    st.setProperty("--mdlive-bg-fg", fg);
+  }
+  function ink(color) {
+    var probe = document.createElement("i");
+    probe.style.color = color;
+    document.body.appendChild(probe);
+    var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(probe).color);
+    probe.remove();
+    if (!m) return "";
+    var lum = function (c) { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    var L = 0.2126 * lum(+m[1]) + 0.7152 * lum(+m[2]) + 0.0722 * lum(+m[3]);
+    var white = 1.05 / (L + 0.05), dark = (L + 0.05) / (0.0144 + 0.05); // #1a1a1a's luminance
+    return white >= dark ? "#ffffff" : "#1a1a1a";
+  }
+
   function show() {
     var s = slides[at];
     document.querySelectorAll(".mdlive-on").forEach(function (el) { el.classList.remove("mdlive-on"); });
@@ -246,6 +279,7 @@
       el.classList.toggle("mdlive-now", k === step);
     });
     light();
+    backdrop();
     shrink();
     grow();
     follow();
@@ -298,6 +332,7 @@
     moreMark.hidden = true;
     if (ov) ov.hidden = true;
     light();
+    backdrop();
     setBlank(null);
     setLaser(false);
     grow(); // back to the page's size
@@ -743,6 +778,18 @@ body.mdlive-present main.mdlive-cover, body.mdlive-present main.mdlive-first {
   display: flex; flex-direction: column; justify-content: safe center;
 }
 .mdlive-present-more { display: none; }
+/* A slide's own background (backdrop in the script). */
+body.mdlive-present main.mdlive-bg { background: var(--mdlive-bg-color, var(--bs-body-bg)); }
+body.mdlive-present main.mdlive-bg::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: var(--mdlive-bg-image); background-size: var(--mdlive-bg-size);
+  background-position: var(--mdlive-bg-position); background-repeat: no-repeat;
+  opacity: var(--mdlive-bg-opacity);
+}
+body.mdlive-present main.mdlive-bg-ink, body.mdlive-present main.mdlive-bg-ink :is(h1, h2, h3, h4, .title, .subtitle, p, li, a, td, th, figcaption, span) {
+  color: var(--mdlive-bg-fg) !important;
+}
+body.mdlive-present main.mdlive-bg-ink :is(h1, h2) { border-color: var(--mdlive-bg-fg) !important; }
 /* reveal's fragments, on a slide only: the page shows every one plainly. */
 :root { --mdlive-hl-red: #c62828; --mdlive-hl-green: #1b7f3b; --mdlive-hl-blue: #0b5cad; }
 body.quarto-dark { --mdlive-hl-red: #ff7b72; --mdlive-hl-green: #7ee787; --mdlive-hl-blue: #79c0ff; }

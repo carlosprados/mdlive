@@ -156,6 +156,17 @@ func Run(br *browser.Browser, pageURL string) (problems, warnings []string, err 
 	}
 	problems = append(problems, slides...)
 
+	// A slide on a picture: whether its words read over it depends on the
+	// picture, which is not measured. A colour is: present.js inks the
+	// words white or dark against it.
+	var pictured []string
+	if err := page.Eval(`[...document.querySelectorAll("section[data-background-image]")].map(s => (s.querySelector("h1, h2") || s).textContent.trim())`, &pictured, 5*time.Second); err != nil {
+		return nil, nil, err
+	}
+	for _, t := range pictured {
+		small = append(small, fmt.Sprintf("slide %q has a background image: whether its text reads over the picture is not measured. Fix: look at it in both themes, and lower background-opacity if it does not read", t))
+	}
+
 	own := ""
 	if u, err := url.Parse(pageURL); err == nil {
 		own = u.Host

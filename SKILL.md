@@ -173,6 +173,11 @@ code whose lines light up group by group, one click each (reveal's syntax)
   With `duration:` it also says whether you run behind or ahead of the time
   this slide should start at (its share of the talk), red or green past half
   a minute, and the timer turns red past the end.
+- A slide's background, reveal's syntax on its heading:
+  `## Title {background-color="#0b3d91"}` (its words turn white or near
+  black, whichever reads) or `{background-image="photo.jpg"
+  background-opacity="0.5"}` (`background-size`, `background-position` too).
+  A picture warns: whether words read over it is not measured.
 - reveal's fragments, one click each: `[words]{.fragment}` or
   `::: {.fragment}` appears; with `.fade-out` it goes, `.semi-fade-out`
   dims, `.strike` crosses out, `.grow`/`.shrink` scale, `.highlight` turns
