@@ -256,7 +256,11 @@ testdata/               fixtures that must come out clean; traps/ that must fail
   incremental lists and notes, so one source makes both decks.
 - **decided** A source that says `style: slides` (under `mdlive` or
   `mdbrand`) is a talk, and the browser check holds every slide, each step
-  shown, to 1280 × 720. Any other page may overflow a slide; it scrolls.
+  shown, to 1280 × 720. A slide's text shrinks to fit, down to 18 px of
+  26, headings fixed: fitting only shrunk warns (how small reads is a
+  judgement), not fitting at 18 px stops (measured). Any other page may
+  overflow a slide: clicks then follow each revealed step and page down,
+  since a clicker cannot scroll.
 - Known: figures keep their page size and label size on a slide; a speaker
   view (notes and the next slide in another window) is not built yet.
 

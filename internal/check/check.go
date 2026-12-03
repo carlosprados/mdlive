@@ -48,17 +48,16 @@ type overflowFinding struct {
 
 // Run checks the page at pageURL and returns every problem found, each a
 // sentence naming where it is and the fix; none is a clean page.
-func Run(br *browser.Browser, pageURL string) ([]string, error) {
+func Run(br *browser.Browser, pageURL string) (problems, warnings []string, err error) {
 	page, events, err := br.Visit(pageURL, Widths[len(Widths)-1], height)
 	if err != nil {
-		return nil, fmt.Errorf("browser check: %w", err)
+		return nil, nil, fmt.Errorf("browser check: %w", err)
 	}
 	defer page.Close()
 	var ok bool
 	if err := page.Eval(script, &ok, 10*time.Second); err != nil {
-		return nil, fmt.Errorf("browser check: %w", err)
+		return nil, nil, fmt.Errorf("browser check: %w", err)
 	}
-	var problems []string
 	add := func(f string, a ...any) { problems = append(problems, fmt.Sprintf(f, a...)) }
 
 	if err := waitReady(page); err != nil {
@@ -81,7 +80,7 @@ func Run(br *browser.Browser, pageURL string) ([]string, error) {
 		}
 		var blocks []blockFinding
 		if err := page.Eval("__mdliveCheck.blocks()", &blocks, 10*time.Second); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, b := range blocks {
 			if b.Table {
@@ -92,7 +91,7 @@ func Run(br *browser.Browser, pageURL string) ([]string, error) {
 		}
 		var low []contrastFinding
 		if err := page.Eval("__mdliveCheck.contrast()", &low, 20*time.Second); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, c := range low {
 			where := ""
@@ -108,7 +107,7 @@ func Run(br *browser.Browser, pageURL string) ([]string, error) {
 		}
 		var faces []string
 		if err := page.Eval("__mdliveCheck.fonts()", &faces, 5*time.Second); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, f := range faces {
 			add("the face %s failed to load: the page falls back to another, wider or narrower than the one it was laid out for. Run mdlive doctor, or clear ~/.cache/mdlive/fonts", f)
@@ -118,19 +117,19 @@ func Run(br *browser.Browser, pageURL string) ([]string, error) {
 	seen := map[string]bool{}
 	for _, w := range Widths {
 		if err := page.Resize(w, height); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		// A block that redraws to its new width is measured once it has.
 		var settled bool
 		if err := page.Eval("__mdliveCheck.settle()", &settled, 5*time.Second); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if err := waitReady(page); err != nil {
 			add("the charts did not redraw at %d px in 15 s: %v", w, err)
 		}
 		var wide []overflowFinding
 		if err := page.Eval("__mdliveCheck.overflow()", &wide, 10*time.Second); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, o := range wide {
 			what := o.Name
@@ -151,9 +150,9 @@ func Run(br *browser.Browser, pageURL string) ([]string, error) {
 		}
 	}
 
-	slides, err := checkSlides(page)
+	slides, small, err := checkSlides(page)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	problems = append(problems, slides...)
 
@@ -188,66 +187,86 @@ func Run(br *browser.Browser, pageURL string) ([]string, error) {
 	for _, u := range urls {
 		add("the page fetches %s when it opens: offline, or on another machine, that is missing. Fix: download it beside the source and link the file", u)
 	}
-	return problems, nil
+	return problems, small, nil
 }
 
 // checkSlides holds a talk (style: slides) to the screen: every slide, each
 // step shown, must fit 1280 × 720, the size the slides are laid out at and
-// zoomed from. A page that is not a talk may be shown as slides too, and a
-// long section then scrolls; nothing is measured for it. Overflow is layout,
-// the same in either theme, so it is measured in one.
-func checkSlides(page *browser.Page) ([]string, error) {
+// zoomed from. present.js shrinks a slide's text to fit, down to a floor: a
+// slide that fits only shrunk warns, since how small still reads is a
+// judgement; one that runs past the screen even at the floor stops, since
+// that is measured. A page that is not a talk may be shown as slides too, and
+// a long section then shrinks and scrolls; nothing is measured for it.
+// Overflow is layout, the same in either theme, so it is measured in one.
+func checkSlides(page *browser.Page) (problems, warnings []string, err error) {
 	var deck bool
 	if err := page.Eval("!!(window.__mdlivePresent && __mdlivePresent.deck)", &deck, 5*time.Second); err != nil || !deck {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := page.Resize(SlideW, SlideH); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var n int
 	if err := page.Eval("__mdlivePresent.count()", &n, 5*time.Second); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []string
 	for i := 0; i < n; i++ {
 		var shown, settled bool
 		if err := page.Eval(fmt.Sprintf("__mdlivePresent.show(%d)", i), &shown, 5*time.Second); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if err := page.Eval("__mdliveCheck.settle()", &settled, 5*time.Second); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if err := waitReady(page); err != nil {
-			out = append(out, fmt.Sprintf("slide %d: the charts did not redraw in 15 s: %v", i+1, err))
+			problems = append(problems, fmt.Sprintf("slide %d: the charts did not redraw in 15 s: %v", i+1, err))
 		}
-		var m struct {
-			Title       string
-			Down, Right int
+		var title string
+		if err := page.Eval(fmt.Sprintf(`__mdlivePresent.title(%d) || ""`, i), &title, 5*time.Second); err != nil {
+			return nil, nil, err
 		}
-		js := fmt.Sprintf(`(() => { const m = document.querySelector("main");
-			return {Title: __mdlivePresent.title(%d) || "",
-				Down: Math.round(m.scrollHeight - m.clientHeight),
-				Right: Math.round(m.scrollWidth - m.clientWidth)}; })()`, i)
-		if err := page.Eval(js, &m, 5*time.Second); err != nil {
-			return nil, err
+		var f fitting
+		if err := page.Eval("__mdlivePresent.fit()", &f, 5*time.Second); err != nil {
+			return nil, nil, err
 		}
-		var over []string
-		if m.Down > 1 {
-			over = append(over, fmt.Sprintf("%d px past the bottom", m.Down))
-		}
-		if m.Right > 1 {
-			over = append(over, fmt.Sprintf("%d px past the right edge", m.Right))
-		}
-		if len(over) > 0 {
-			out = append(out, fmt.Sprintf("slide %d %q runs %s of the %d × %d screen, with every step shown. Fix: split it with another ##, cut it, or make its figure smaller",
-				i+1, m.Title, strings.Join(over, " and "), SlideW, SlideH))
+		if p, w := f.judge(i+1, title); p != "" {
+			problems = append(problems, p)
+		} else if w != "" {
+			warnings = append(warnings, w)
 		}
 	}
 	var done bool
 	if err := page.Eval("__mdlivePresent.exit()", &done, 5*time.Second); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return out, nil
+	return problems, warnings, nil
+}
+
+// fitting is what present.js reports of a slide: the text size it fitted at,
+// out of the full size, its floor, and what still runs past the screen.
+type fitting struct {
+	Size, Of, Floor int
+	Down, Right     int
+}
+
+// judge says whether a slide stops the build (problem) or only warns.
+func (f fitting) judge(n int, title string) (problem, warning string) {
+	var over []string
+	if f.Down > 1 {
+		over = append(over, fmt.Sprintf("%d px past the bottom", f.Down))
+	}
+	if f.Right > 1 {
+		over = append(over, fmt.Sprintf("%d px past the right edge", f.Right))
+	}
+	if len(over) > 0 {
+		return fmt.Sprintf("slide %d %q runs %s of the %d × %d screen, with every step shown and its text shrunk to %d px. Fix: split it with another ##, cut it, or make its figure smaller",
+			n, title, strings.Join(over, " and "), SlideW, SlideH, f.Size), ""
+	}
+	if f.Size < f.Of {
+		return "", fmt.Sprintf("slide %d %q fits only with its text at %d px of %d: it reads smaller than the others. Fix: split it with another ##, or cut it",
+			n, title, f.Size, f.Of)
+	}
+	return "", ""
 }
 
 func waitReady(page *browser.Page) error {
