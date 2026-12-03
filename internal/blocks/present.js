@@ -11,7 +11,8 @@
   // A slide's text size, and the smallest a slide may shrink to so that it
   // fits: 18 px of 1280 still reads from the back of a room.
   var SIZE = 26, FLOOR = 18;
-  var main, slides = [], at = 0, step = 0, on = false, full = false, ui, button, moreMark;
+  var main, slides = [], at = 0, step = 0, on = false, full = false, leaving = false, ui, button, moreMark;
+  var speaker = null; // the speaker's window, once S opened it
 
   function isSection(el, level) {
     return el.tagName === "SECTION" && el.classList.contains("level" + level);
@@ -48,6 +49,7 @@
       }
     });
     slides.forEach(steps);
+    slides.forEach(function (s) { s.notes = notesOf(s); s.text = textOf(s); });
   }
 
   // steps numbers what a slide reveals click by click: what follows a pause
@@ -76,6 +78,30 @@
       });
     });
     s.steps = n;
+  }
+
+  // notesOf is a slide's ::: notes, as HTML, for the speaker's window.
+  function notesOf(s) {
+    var out = [];
+    s.body.forEach(function (b) {
+      if (b.matches(".notes")) out.push(b.innerHTML);
+      b.querySelectorAll(".notes").forEach(function (n) { out.push(n.innerHTML); });
+    });
+    return out.join("");
+  }
+  // textOf is the start of what a slide says, for "next" in the speaker's
+  // window: enough to know what comes, not a picture of it.
+  function textOf(s) {
+    var parts = [];
+    s.body.forEach(function (b) {
+      [b].concat([].slice.call(b.querySelectorAll("p, li"))).forEach(function (el) {
+        if (!el.matches("p, li") || el.closest(".notes") || (el.matches("p") && el.closest("li"))) return;
+        var t = el.textContent.trim().replace(/\s+/g, " ");
+        if (t) parts.push(t);
+      });
+    });
+    var t = parts.join(" · ");
+    return t.length > 200 ? t.slice(0, 200) + "…" : t;
   }
 
   function fit() {
@@ -139,6 +165,7 @@
     follow();
     more();
     ui.textContent = (at + 1) + " / " + slides.length;
+    tell();
     history.replaceState(null, "", "#slide-" + (at + 1));
     // Charts follow the window's size; a slide's box is not the column's.
     // Redrawn, a chart may change height: fit the text again.
@@ -166,13 +193,10 @@
     else if (at > 0) go(at - 1, "last");
   }
 
-  function enter(i, fullscreen) {
+  function enter(i) {
     if (!slides.length) return;
     on = true;
     document.body.classList.add("mdlive-present");
-    if (fullscreen && document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen().then(function () { full = true; }, function () {});
-    }
     fit();
     go(i || 0, 0);
   }
@@ -186,35 +210,148 @@
     main.style.zoom = main.style.left = main.style.top = main.style.fontSize = "";
     moreMark.hidden = true;
     history.replaceState(null, "", location.pathname + location.search);
-    if (full && document.fullscreenElement) document.exitFullscreen();
-    full = false;
+    if (document.fullscreenElement) { leaving = true; document.exitFullscreen(); }
     if (back) back.scrollIntoView();
     dispatchEvent(new Event("resize"));
+    tell();
+  }
+  // Slides show in the window; F fills the screen with them and back.
+  function toggleFull() {
+    if (document.fullscreenElement) { leaving = true; document.exitFullscreen(); }
+    else if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().then(function () { full = true; }, function () {});
+    }
+  }
+
+  // The speaker's window: this slide's notes, what comes next, the time.
+  // Its own document, written here, talking by postMessage, so it works from
+  // disk as from serve, and finds a reloaded page again on its own.
+  function openSpeaker() {
+    if (!on) enter(0);
+    var w = window.open("", "mdlive-speaker", "popup,width=1000,height=680");
+    if (!w) return; // blocked
+    speaker = w;
+    var fresh = false;
+    try { fresh = !w.document.getElementById("mdlive-speaker"); } catch (e) { /* the window of an earlier load */ }
+    if (fresh) { w.document.open(); w.document.write(speakerPage()); w.document.close(); }
+    w.focus();
+    tell();
+  }
+  function tell() {
+    if (!speaker || speaker.closed) return;
+    var s = slides[at], nx = slides[at + 1], cs = getComputedStyle(document.body);
+    speaker.postMessage({ mdlive: "slide", on: on, i: at + 1, n: slides.length, step: step, steps: s.steps,
+      title: s.title, notes: s.notes, next: nx ? nx.title : "", nextText: nx ? nx.text : "",
+      colors: { bg: cs.backgroundColor, fg: cs.color,
+        brand: cs.getPropertyValue("--mdlive-brand").trim(), muted: cs.getPropertyValue("--mdlive-muted").trim() } }, "*");
+  }
+  function heard(e) {
+    var d = e.data;
+    if (!d || typeof d !== "object") return;
+    // A speaker's window announces itself every second: after serve reloads
+    // the page, this is how the new page finds it.
+    // Nothing else of that window may be read: from disk, a reload makes it
+    // another origin's.
+    if (d.mdlive === "hello" && e.source) {
+      if (speaker !== e.source) { speaker = e.source; tell(); }
+    } else if (d.mdlive === "key" && e.source === speaker && typeof d.key === "string") {
+      if (d.key !== "f" && d.key !== "F" && d.key !== "s" && d.key !== "S") act(d.key);
+    }
+  }
+  function speakerPage() {
+    var W = JSON.stringify(cfg.words);
+    return '<!doctype html><html lang="' + (document.documentElement.lang || "en") + '"><head><meta charset="utf-8">' +
+      '<title>' + cfg.words.speaker + ' · ' + document.title.replace(/</g, "&lt;") + '</title><style>' +
+      ':root{--bg:#16181b;--fg:#e8e8e8;--muted:#9aa0a6;--brand:#6ea8fe}' +
+      '*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:20px/1.45 system-ui,sans-serif;height:100vh;display:grid;grid-template-rows:auto 1fr auto}' +
+      'header{display:flex;gap:1.5rem;align-items:baseline;padding:.8rem 1.4rem;border-bottom:1px solid var(--muted)}' +
+      '#count{font-size:1.6rem;font-weight:600;color:var(--brand)}#step{color:var(--muted)}' +
+      '#timer{margin-left:auto;font-size:1.6rem;font-variant-numeric:tabular-nums}#clock{color:var(--muted);font-variant-numeric:tabular-nums}' +
+      'button{font:inherit;font-size:.8rem;color:var(--fg);background:none;border:1px solid var(--muted);border-radius:.3rem;padding:.15rem .6rem;cursor:pointer}' +
+      'main{padding:1rem 1.4rem;overflow:auto}h1{font-size:1.2rem;color:var(--muted);font-weight:500;margin:0 0 .6rem}' +
+      '#notes{font-size:1.5rem}#notes p{margin:0 0 .7em}#notes.none{color:var(--muted);font-style:italic;font-size:1.1rem}' +
+      'footer{padding:.8rem 1.4rem;border-top:1px solid var(--muted);color:var(--muted)}#next b{color:var(--fg)}' +
+      '</style></head><body id="mdlive-speaker"><header><span id="count">–</span><span id="step"></span>' +
+      '<span id="timer">0:00</span><button id="reset" type="button"></button><span id="clock"></span></header>' +
+      '<main><h1 id="title"></h1><div id="notes"></div></main><footer id="next"></footer><script>(' + speakerScript + ')(' + W + ');<\/script></body></html>';
+  }
+  // Runs in the speaker's window, not here: it shares nothing but messages.
+  function speakerScript(W) {
+    var t0 = null, $ = function (id) { return document.getElementById(id); };
+    var esc = function (s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); };
+    $("reset").textContent = W.reset;
+    $("reset").onclick = function () { t0 = Date.now(); tick(); };
+    function tick() {
+      var now = new Date();
+      $("clock").textContent = now.toLocaleTimeString(document.documentElement.lang, { hour: "2-digit", minute: "2-digit" });
+      var s = t0 ? Math.floor((Date.now() - t0) / 1000) : 0;
+      var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60;
+      $("timer").textContent = (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (ss < 10 ? "0" : "") + ss;
+    }
+    addEventListener("message", function (e) {
+      var d = e.data;
+      if (!d || d.mdlive !== "slide" || e.source !== opener) return;
+      var r = document.documentElement.style;
+      ["bg", "fg", "muted", "brand"].forEach(function (k) { if (d.colors[k]) r.setProperty("--" + k, d.colors[k]); });
+      if (!d.on) {
+        $("count").textContent = "–"; $("step").textContent = ""; $("title").textContent = "";
+        $("notes").className = "none"; $("notes").textContent = W.closed; $("next").textContent = "";
+        return;
+      }
+      if (!t0) t0 = Date.now();
+      $("count").textContent = d.i + " / " + d.n;
+      $("step").textContent = d.steps ? W.step + " " + d.step + "/" + d.steps : "";
+      $("title").textContent = d.title;
+      if (d.notes) { $("notes").className = ""; $("notes").innerHTML = d.notes; }
+      else { $("notes").className = "none"; $("notes").textContent = W.none; }
+      $("next").innerHTML = d.next || d.nextText ? W.next + ": <b>" + esc(d.next) + "</b> " + esc(d.nextText) : W.last;
+      tick();
+    });
+    addEventListener("keydown", function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || !opener || opener.closed) return;
+      e.preventDefault();
+      opener.postMessage({ mdlive: "key", key: e.key }, "*");
+    });
+    function hello() { if (opener && !opener.closed) opener.postMessage({ mdlive: "hello" }, "*"); }
+    hello();
+    setInterval(hello, 1000);
+    setInterval(tick, 1000);
+    tick();
   }
 
   function typing(e) {
     var t = e.target;
     return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   }
-  function key(e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+  // act does what a key says, pressed here or in the speaker's window.
+  function act(k) {
     if (!on) {
-      if (e.key === "p" || e.key === "P") { e.preventDefault(); enter(0, true); }
-      return;
+      if (k === "p" || k === "P") { enter(0); return true; }
+      if (k === "s" || k === "S") { openSpeaker(); return true; }
+      return false;
     }
-    switch (e.key) {
+    switch (k) {
       case "ArrowRight": case "ArrowDown": case "PageDown": case " ": case "Enter": case "n":
-        e.preventDefault(); next(); break;
+        next(); return true;
       case "ArrowLeft": case "ArrowUp": case "PageUp": case "Backspace":
-        e.preventDefault(); prev(); break;
-      case "Home": e.preventDefault(); go(0, 0); break;
-      case "End": e.preventDefault(); go(slides.length - 1, 0); break;
-      case "Escape": e.preventDefault(); exit(); break;
+        prev(); return true;
+      case "Home": go(0, 0); return true;
+      case "End": go(slides.length - 1, 0); return true;
+      case "Escape": exit(); return true;
+      case "f": case "F": toggleFull(); return true;
+      case "s": case "S": openSpeaker(); return true;
       case "t": case "T":
         var sw = document.querySelector(".quarto-color-scheme-toggle");
-        if (sw) { e.preventDefault(); sw.click(); }
-        break;
+        if (!sw) return false;
+        sw.click();
+        setTimeout(tell, 50); // the speaker's window follows the theme
+        return true;
     }
+    return false;
+  }
+  function key(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+    if (act(e.key)) e.preventDefault();
   }
 
   function start() {
@@ -231,24 +368,28 @@
     moreMark.setAttribute("aria-hidden", "true");
     document.body.appendChild(moreMark);
     main.addEventListener("scroll", function () { if (on) more(); });
-    button =document.createElement("button");
+    button = document.createElement("button");
     button.type = "button";
     button.className = "mdlive-present-button";
     button.textContent = "▶ " + cfg.words.present;
     button.title = cfg.words.key;
-    button.addEventListener("click", function () { enter(0, true); });
+    button.addEventListener("click", function () { enter(0); });
     document.body.appendChild(button);
     addEventListener("keydown", key);
     addEventListener("resize", function () { if (on) fit(); });
+    addEventListener("message", heard);
     document.addEventListener("fullscreenchange", function () {
-      // Esc in full screen leaves it before the page sees the key.
-      if (!document.fullscreenElement && full) { full = false; exit(); }
+      if (document.fullscreenElement) return;
+      // Esc in full screen leaves it before the page sees the key: it means
+      // leave the slides too. F, or leaving them, only leaves full screen.
+      if (full && !leaving) exit();
+      full = leaving = false;
     });
     var m = /^#slide-(\d+)$/.exec(location.hash);
     // serve reloads on every save: stay on the slide. After the faces load,
     // when the blocks draw, so they draw once at the page's width first.
     if (m) (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () {
-      requestAnimationFrame(function () { enter(+m[1] - 1, false); });
+      requestAnimationFrame(function () { enter(+m[1] - 1); });
     });
   }
   // For the browser check: the slides, shown one by one with every step.
@@ -256,7 +397,7 @@
     deck: cfg.deck,
     count: function () { return slides.length; },
     title: function (i) { return slides[i] && slides[i].title; },
-    show: function (i) { if (!on) enter(i, false); go(i, "last"); return true; },
+    show: function (i) { if (!on) enter(i); go(i, "last"); return true; },
     // The slide shown, its text fitted again after its charts drew.
     fit: function () {
       shrink();

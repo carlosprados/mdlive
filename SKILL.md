@@ -105,8 +105,9 @@ than the screen; the page itself never does.
 ## Presenting: slides
 
 Every page can be shown as slides: **P** or the *Presentar* button (bottom
-right), the arrows, space, PageDown or a clicker to step, **T** switches the
-theme, **Esc** returns to the page. The title block is the first slide, a `#`
+right) presents in the window, **F** fills the screen and back, the arrows,
+space, PageDown or a clicker step, **T** switches the theme, **S** opens the
+speaker's notes, **Esc** returns to the page. The title block is the first slide, a `#`
 section its cover, each `##` section one slide, laid out at 1280 × 720 and
 zoomed to the screen. Charts, tables and 3D keep working on the slide. The
 URL carries the slide (`#slide-4`), so `mdlive serve` stays on it on save.
@@ -153,6 +154,12 @@ what to say: never shown, on the page or on a slide
   pixels; one that fits only shrunk warns with its size. Fix either by
   splitting it with another `##` or cutting it. A page that is not a talk
   may be presented too; nothing is held to the screen there.
+- **S, the speaker's notes:** a second window, for the laptop while the
+  page goes to the projector. It shows the slide's `::: notes` (or says it has
+  none), the next slide's title and first words, a timer with *Reiniciar*,
+  the clock and the slide and step. Keys work in either window. It works from
+  the `.html` on disk and under `mdlive serve`, where it finds the page again
+  after each reload; allow pop-ups for the page if the browser blocks it.
 - Figures keep their page size on a slide: give a chart a `height` that fits.
 - Start from `mdlive example charla`.
 
