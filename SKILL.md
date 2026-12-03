@@ -160,7 +160,9 @@ what to say: never shown, on the page or on a slide
   the clock and the slide and step. Keys work in either window. It works from
   the `.html` on disk and under `mdlive serve`, where it finds the page again
   after each reload; allow pop-ups for the page if the browser blocks it.
-- Figures keep their page size on a slide: give a chart a `height` that fits.
+- A Vega-Lite or Plotly chart grows on its slide to fill the height left,
+  and is back at its page size on the page; one in a column, or a D2 or
+  Mermaid diagram, keeps its size.
 - Start from `mdlive example charla`.
 
 ## Tables and data

@@ -111,8 +111,16 @@
     main.style.top = (innerHeight - H * z) / 2 / z + "px";
   }
 
+  // natural is the slide's height as laid out, without what figures grew by
+  // to fill it: the figures' growth is ours, not the author's.
+  function natural() {
+    main.style.height = "auto";
+    var h = main.offsetHeight;
+    main.style.height = "";
+    return h - grown().reduce(function (a, f) { return a + (+f.dataset.mdliveGrow || 0); }, 0);
+  }
   function over() {
-    return main.scrollHeight - main.clientHeight > 1 || main.scrollWidth - main.clientWidth > 1;
+    return natural() - H > 1 || main.scrollWidth - main.clientWidth > 1;
   }
   // shrink sets the slide's text as large as fits, down to FLOOR. Steps not
   // yet shown keep their room, so the size holds for the whole slide; the
@@ -124,6 +132,31 @@
     slides[at].size = fs;
     more();
   }
+  // A chart sized for the page's column looks small on a slide with room
+  // left: the charts in the slide's flow (not in a column) share that room.
+  // Each block grows its own drawing (Vega's height, Plotly's layout) on
+  // mdlive-grow; D2 and Mermaid keep their size, their labels are measured.
+  function figures() {
+    return [].filter.call(main.querySelectorAll('[data-mdlive-block="vega-lite"], [data-mdlive-block="plotly"]'), function (f) {
+      return f.getClientRects().length && !f.closest(".column");
+    });
+  }
+  function grown() { return [].slice.call(main.querySelectorAll("[data-mdlive-grow]")); }
+  function setGrow(f, px) {
+    var was = +f.dataset.mdliveGrow || 0;
+    if (Math.abs(px - was) < 4) return;
+    if (px > 0) f.dataset.mdliveGrow = Math.round(px); else delete f.dataset.mdliveGrow;
+    f.dispatchEvent(new Event("mdlive-grow"));
+  }
+  function grow() {
+    var fs = figures(), mine = on && slides[at].kind === "slide" && slides[at].size === SIZE;
+    grown().forEach(function (f) { if (!mine || fs.indexOf(f) < 0) setGrow(f, 0); });
+    if (!mine || !fs.length) return;
+    // 8 px short of the bottom: a chart's own rounding must not overflow.
+    var room = H - 8 - natural();
+    fs.forEach(function (f) { setGrow(f, Math.max(0, room / fs.length)); });
+  }
+
   // more marks a slide that goes on below the screen, even at FLOOR.
   function more() {
     moreMark.hidden = !on || main.scrollTop + main.clientHeight >= main.scrollHeight - 2;
@@ -162,6 +195,7 @@
       el.classList.toggle("mdlive-later", +el.getAttribute("data-mdlive-step") > step);
     });
     shrink();
+    grow();
     follow();
     more();
     ui.textContent = (at + 1) + " / " + slides.length;
@@ -171,7 +205,7 @@
     // Redrawn, a chart may change height: fit the text again.
     requestAnimationFrame(function () {
       dispatchEvent(new Event("resize"));
-      requestAnimationFrame(function () { if (on) { shrink(); follow(); } });
+      requestAnimationFrame(function () { if (on) { shrink(); grow(); follow(); } });
     });
   }
 
@@ -209,6 +243,7 @@
     main.classList.remove("mdlive-cover", "mdlive-first");
     main.style.zoom = main.style.left = main.style.top = main.style.fontSize = "";
     moreMark.hidden = true;
+    grow(); // back to the page's size
     history.replaceState(null, "", location.pathname + location.search);
     if (document.fullscreenElement) { leaving = true; document.exitFullscreen(); }
     if (back) back.scrollIntoView();
