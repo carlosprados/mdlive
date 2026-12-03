@@ -261,8 +261,16 @@ testdata/               fixtures that must come out clean; traps/ that must fail
   judgement), not fitting at 18 px stops (measured). Any other page may
   overflow a slide: clicks then follow each revealed step and page down,
   since a clicker cannot scroll.
-- Known: figures keep their page size and label size on a slide; a speaker
-  view (notes and the next slide in another window) is not built yet.
+- **decided** Slides show in the window; F fills the screen. Full screen
+  on P was lost on every serve reload (it needs the reader's gesture) and
+  hid the speaker's own window.
+- **decided** S opens the speaker's notes in a second window: the notes,
+  the next slide's title and first words, a timer, the clock. The window is
+  a document written by the page, talking only by postMessage: no server,
+  so it works from disk; it greets the page every second, so a page reloaded
+  by serve finds it again. No live picture of the next slide: that loads the
+  whole page twice, charts and all, to say what its title says.
+- Known: figures keep their page size and label size on a slide.
 
 ## Settled after the first review
 
