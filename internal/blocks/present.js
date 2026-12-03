@@ -58,11 +58,20 @@
   // (. . .), and each point after the first of an incremental list. An
   // element waits for the first step that reveals it.
   function steps(s) {
-    var n = 0, mark = function (el, k) { if (!el.hasAttribute("data-mdlive-step")) el.setAttribute("data-mdlive-step", k); };
+    var n = 0, byIndex = {}, mark = function (el, k) { if (!el.hasAttribute("data-mdlive-step")) el.setAttribute("data-mdlive-step", k); };
     s.body.forEach(function (root) {
-      var found = [].slice.call(root.querySelectorAll(".mdlive-pause, .incremental li, .mdlive-lines"));
+      var found = [].slice.call(root.querySelectorAll(".mdlive-pause, .incremental li, .mdlive-lines, .fragment"));
       if (root.matches(".mdlive-pause")) found.unshift(root);
       found.forEach(function (f) {
+        if (f.matches(".fragment")) {
+          // reveal's fragments: one click each, or one for all that share a
+          // fragment-index.
+          var ix = f.getAttribute("data-fragment-index"), k;
+          if (ix !== null) { if (!(ix in byIndex)) byIndex[ix] = ++n; k = byIndex[ix]; } else k = ++n;
+          f.setAttribute("data-mdlive-frag", k);
+          if (!/(^|\s)(fade-out|semi-fade-out|strike|highlight[\w-]*|grow|shrink)(\s|$)/.test(f.className)) f.classList.add("mdlive-appear");
+          return;
+        }
         if (f.matches(".mdlive-lines")) {
           // Each group of lines after the first is one more step.
           f.mdliveGroups = groups(f.getAttribute("data-lines"));
@@ -208,7 +217,7 @@
     if (step === 0) { main.scrollTop = 0; return; }
     var box = main.getBoundingClientRect(), k = box.height / main.offsetHeight || 1;
     var top = Infinity, bottom = -Infinity, pad = 24 * k;
-    main.querySelectorAll('[data-mdlive-step="' + step + '"]').forEach(function (el) {
+    main.querySelectorAll('[data-mdlive-step="' + step + '"], [data-mdlive-frag="' + step + '"]').forEach(function (el) {
       var r = el.getBoundingClientRect();
       if (!r.height) return; // on another slide
       top = Math.min(top, r.top);
@@ -230,6 +239,11 @@
     main.classList.toggle("mdlive-first", s.kind === "first");
     document.querySelectorAll("[data-mdlive-step]").forEach(function (el) {
       el.classList.toggle("mdlive-later", +el.getAttribute("data-mdlive-step") > step);
+    });
+    document.querySelectorAll("[data-mdlive-frag]").forEach(function (el) {
+      var k = +el.getAttribute("data-mdlive-frag");
+      el.classList.toggle("mdlive-past", k <= step);
+      el.classList.toggle("mdlive-now", k === step);
     });
     light();
     shrink();
@@ -278,7 +292,7 @@
     on = false;
     var back = slides[at].body[0];
     document.body.classList.remove("mdlive-present");
-    document.querySelectorAll(".mdlive-on, .mdlive-later").forEach(function (el) { el.classList.remove("mdlive-on", "mdlive-later"); });
+    document.querySelectorAll(".mdlive-on, .mdlive-later, .mdlive-past, .mdlive-now").forEach(function (el) { el.classList.remove("mdlive-on", "mdlive-later", "mdlive-past", "mdlive-now"); });
     main.classList.remove("mdlive-cover", "mdlive-first");
     main.style.zoom = main.style.left = main.style.top = main.style.fontSize = "";
     moreMark.hidden = true;
@@ -729,6 +743,22 @@ body.mdlive-present main.mdlive-cover, body.mdlive-present main.mdlive-first {
   display: flex; flex-direction: column; justify-content: safe center;
 }
 .mdlive-present-more { display: none; }
+/* reveal's fragments, on a slide only: the page shows every one plainly. */
+:root { --mdlive-hl-red: #c62828; --mdlive-hl-green: #1b7f3b; --mdlive-hl-blue: #0b5cad; }
+body.quarto-dark { --mdlive-hl-red: #ff7b72; --mdlive-hl-green: #7ee787; --mdlive-hl-blue: #79c0ff; }
+body.mdlive-present .fragment { transition: opacity .3s, color .3s, transform .3s; }
+body.mdlive-present .fragment.mdlive-appear:not(.mdlive-past) { opacity: 0; visibility: hidden; }
+body.mdlive-present .fragment.fade-up.mdlive-appear:not(.mdlive-past) { transform: translateY(20px); }
+body.mdlive-present .fragment.fade-out.mdlive-past { opacity: 0; }
+body.mdlive-present .fragment.semi-fade-out.mdlive-past { opacity: .4; }
+body.mdlive-present .fragment.strike.mdlive-past { text-decoration: line-through; }
+body.mdlive-present .fragment.grow.mdlive-past { transform: scale(1.15); }
+body.mdlive-present .fragment.shrink.mdlive-past { transform: scale(.85); }
+body.mdlive-present .fragment.grow, body.mdlive-present .fragment.shrink { display: inline-block; }
+body.mdlive-present .fragment.highlight.mdlive-past, body.mdlive-present .fragment.highlight-current.mdlive-now { color: var(--mdlive-brand); }
+body.mdlive-present .fragment.highlight-red.mdlive-past, body.mdlive-present .fragment.highlight-current-red.mdlive-now { color: var(--mdlive-hl-red); }
+body.mdlive-present .fragment.highlight-green.mdlive-past, body.mdlive-present .fragment.highlight-current-green.mdlive-now { color: var(--mdlive-hl-green); }
+body.mdlive-present .fragment.highlight-blue.mdlive-past, body.mdlive-present .fragment.highlight-current-blue.mdlive-now { color: var(--mdlive-hl-blue); }
 /* Lines a step does not light fade back; the lit ones read as before. */
 body.mdlive-present .mdlive-lines pre code > span { transition: opacity .2s; }
 body.mdlive-present .mdlive-lines pre code > span.mdlive-dim { opacity: .3; }
