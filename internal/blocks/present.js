@@ -14,6 +14,7 @@
   var main, slides = [], at = 0, step = 0, on = false, full = false, leaving = false, ui, button, moreMark;
   var speaker = null; // the speaker's window, once S opened it
   var blank = null, typed = "", typedAt = 0, laser = false, bar, veil, dot, jump, trail, trace = [], tracing = false;
+  var ov = null, ovAt = 0, help = null;
 
   function isSection(el, level) {
     return el.tagName === "SECTION" && el.classList.contains("level" + level);
@@ -245,6 +246,7 @@
     main.classList.remove("mdlive-cover", "mdlive-first");
     main.style.zoom = main.style.left = main.style.top = main.style.fontSize = "";
     moreMark.hidden = true;
+    if (ov) ov.hidden = true;
     setBlank(null);
     setLaser(false);
     grow(); // back to the page's size
@@ -414,8 +416,93 @@
     digit.t = setTimeout(function () { typed = ""; jump.hidden = true; }, 2000);
   }
 
+  // O shows every slide as a card: arrows pick one, Enter or a click goes.
+  function overview(show) {
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.className = "mdlive-present-overview";
+      ov.setAttribute("role", "dialog");
+      ov.setAttribute("aria-label", cfg.words.overview);
+      slides.forEach(function (s, i) {
+        var c = document.createElement("button");
+        c.type = "button";
+        c.className = "mdlive-ov-card mdlive-ov-" + s.kind;
+        var n = document.createElement("span");
+        n.className = "mdlive-ov-n";
+        n.textContent = i + 1;
+        var t = document.createElement("span");
+        t.className = "mdlive-ov-t";
+        t.textContent = s.title;
+        c.appendChild(n);
+        c.appendChild(t);
+        c.addEventListener("click", function () { overview(false); go(i, 0); });
+        ov.appendChild(c);
+      });
+      document.body.appendChild(ov);
+    }
+    ov.hidden = !show;
+    if (show) { ovAt = at; pick(0); }
+  }
+  function pick(d) {
+    var cards = ov.children;
+    ovAt = Math.max(0, Math.min(cards.length - 1, ovAt + d));
+    [].forEach.call(cards, function (c, i) { c.classList.toggle("mdlive-ov-at", i === ovAt); });
+    cards[ovAt].scrollIntoView({ block: "nearest" });
+  }
+  // Cards per row, as the grid laid them out.
+  function perRow() {
+    var cards = ov.children, top = cards[0].offsetTop, n = 0;
+    while (n < cards.length && cards[n].offsetTop === top) n++;
+    return Math.max(1, n);
+  }
+  function overviewKey(k) {
+    switch (k) {
+      case "ArrowRight": pick(1); break;
+      case "ArrowLeft": pick(-1); break;
+      case "ArrowDown": pick(perRow()); break;
+      case "ArrowUp": pick(-perRow()); break;
+      case "Home": pick(-ovAt); break;
+      case "End": pick(slides.length); break;
+      case "Enter": case " ": overview(false); go(ovAt, 0); break;
+      case "Escape": case "o": case "O": overview(false); break;
+    }
+    return true;
+  }
+
+  // ? lists the keys; any key closes it.
+  function toggleHelp(show) {
+    if (!help) {
+      help = document.createElement("div");
+      help.className = "mdlive-present-help";
+      help.setAttribute("role", "dialog");
+      help.setAttribute("aria-label", cfg.words.helpTitle);
+      var box = document.createElement("div"), h = document.createElement("h2"), dl = document.createElement("dl");
+      h.textContent = cfg.words.helpTitle;
+      cfg.words.help.forEach(function (row) {
+        var dt = document.createElement("dt"), dd = document.createElement("dd");
+        row[0].split(" ").forEach(function (k) {
+          var kb = document.createElement("kbd");
+          kb.textContent = k;
+          dt.appendChild(kb);
+        });
+        dd.textContent = row[1];
+        dl.appendChild(dt);
+        dl.appendChild(dd);
+      });
+      box.appendChild(h);
+      box.appendChild(dl);
+      help.appendChild(box);
+      help.addEventListener("click", function () { toggleHelp(false); });
+      document.body.appendChild(help);
+    }
+    help.hidden = !show;
+  }
+
   // act does what a key says, pressed here or in the speaker's window.
   function act(k) {
+    if (help && !help.hidden) { toggleHelp(false); return true; }
+    if (k === "?") { toggleHelp(true); return true; }
+    if (on && ov && !ov.hidden) return overviewKey(k);
     if (!on) {
       if (k === "p" || k === "P") { enter(0); return true; }
       if (k === "s" || k === "S") { openSpeaker(); return true; }
@@ -437,6 +524,7 @@
       case "b": case "B": case ".": setBlank("#000"); return true;
       case "w": case "W": case ",": setBlank("#fff"); return true;
       case "l": case "L": setLaser(!laser); return true;
+      case "o": case "O": overview(true); return true;
       case "ArrowRight": case "ArrowDown": case "PageDown": case " ": case "Enter": case "n":
         next(); return true;
       case "ArrowLeft": case "ArrowUp": case "PageUp": case "Backspace":
@@ -569,7 +657,10 @@ body.mdlive-present main {
   width: 1280px; height: 720px; max-width: none; padding: 48px 80px;
   overflow-y: auto; overflow-x: hidden; background: var(--bs-body-bg);
   font-size: 26px; line-height: 1.4;
+  /* No scroll bar on a projected slide: ▾ says there is more. */
+  scrollbar-width: none;
 }
+body.mdlive-present main::-webkit-scrollbar { display: none; }
 body.mdlive-present main [data-mdlive-part]:not(.mdlive-on) { display: none !important; }
 body.mdlive-present main .mdlive-later { visibility: hidden; }
 /* Headings in px: a slide's text shrinks to fit, its title stays the size
@@ -583,6 +674,42 @@ body.mdlive-present main.mdlive-cover, body.mdlive-present main.mdlive-first {
   display: flex; flex-direction: column; justify-content: safe center;
 }
 .mdlive-present-more { display: none; }
+/* The brand's logo opens the title slide at a projector's size. */
+body.mdlive-present main.mdlive-first .mdlive-logo { margin: 0 0 40px; }
+body.mdlive-present main.mdlive-first .mdlive-logo img { height: 80px; }
+
+.mdlive-present-overview, .mdlive-present-help { display: none; }
+body.mdlive-present .mdlive-present-overview:not([hidden]) {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px;
+  align-content: start; position: fixed; inset: 0; z-index: 1005; overflow-y: auto;
+  padding: 32px; background: var(--bs-body-bg);
+}
+.mdlive-ov-card {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 6px;
+  min-height: 110px; padding: 14px 16px; border-radius: 8px;
+  border: 1px solid var(--mdlive-brand-rule); color: var(--bs-body-color);
+}
+.mdlive-ov-card.mdlive-ov-cover, .mdlive-ov-card.mdlive-ov-first { border-left: 6px solid var(--mdlive-brand); }
+.mdlive-ov-card.mdlive-ov-at, .mdlive-ov-card:focus-visible { outline: 3px solid var(--mdlive-brand); outline-offset: 2px; }
+.mdlive-ov-n { font-size: .85rem; color: var(--mdlive-muted); font-variant-numeric: tabular-nums; }
+.mdlive-ov-t { font-size: 1.1rem; line-height: 1.3; }
+.mdlive-present-help:not([hidden]) {
+  display: flex; align-items: center; justify-content: center;
+  position: fixed; inset: 0; z-index: 1006; background: rgba(0, 0, 0, .55);
+}
+.mdlive-present-help > div {
+  max-width: 34rem; max-height: 90vh; overflow-y: auto; padding: 1.5rem 2rem; border-radius: 10px;
+  background: var(--bs-body-bg); color: var(--bs-body-color); border: 1px solid var(--mdlive-brand-rule);
+}
+.mdlive-present-help h2 { font-size: 1.3rem; margin: 0 0 1rem; border: 0; }
+.mdlive-present-help dl { display: grid; grid-template-columns: auto 1fr; gap: .45rem 1.2rem; margin: 0; }
+.mdlive-present-help dt { text-align: right; white-space: nowrap; }
+.mdlive-present-help dd { margin: 0; }
+.mdlive-present-help kbd {
+  display: inline-block; min-width: 1.6em; margin-left: .25em; padding: .1em .45em; text-align: center;
+  font: inherit; font-size: .85em; border-radius: 4px;
+  border: 1px solid var(--mdlive-brand-rule); color: var(--mdlive-brand); background: none;
+}
 .mdlive-present-bar, .mdlive-present-veil, .mdlive-present-laser, .mdlive-present-jump, .mdlive-present-trail { display: none; }
 body.mdlive-present .mdlive-present-trail:not([hidden]) {
   display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1004; pointer-events: none;
