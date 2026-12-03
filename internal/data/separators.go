@@ -1,6 +1,7 @@
 package data
 
 import (
+	"regexp"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -23,14 +24,22 @@ func Separators(lang string) (thousands, decimal string) {
 	return "", "."
 }
 
+// thousandsDotRe is a figure written with a thousands dot: 1 to 3 digits
+// not starting with 0, a dot, exactly 3 digits. Shared with mdbrand
+// (invariant 13).
+var thousandsDotRe = regexp.MustCompile(`^[-+]?[1-9]\d{0,2}\.\d{3}$`)
+
 // DecimalMark writes a number from the data as it is spelled there, with
 // lang's decimal mark: 24.0 is 24,0 in Spanish, where 24.0 reads as
 // twenty-four thousand. It adds no thousands marks: a figure that is not a
 // quantity (a year, a postcode, a serial) must read as written, and a table
-// column asks for them with decimals. Anything else is returned as it is.
+// column asks for them with decimals. A figure that already carries a
+// thousands dot (1.065 votes, as INE's CSVs write them) is left as written:
+// with a comma it would print 1,065, another number. Anything else is
+// returned as it is.
 func DecimalMark(s, lang string) string {
 	_, dec := Separators(lang)
-	if dec == "." || strings.Count(s, ".") != 1 || strings.ContainsAny(s, "eE") || !plainNumberRe.MatchString(strings.TrimSpace(s)) {
+	if dec == "." || strings.Count(s, ".") != 1 || strings.ContainsAny(s, "eE") || !plainNumberRe.MatchString(strings.TrimSpace(s)) || thousandsDotRe.MatchString(strings.TrimSpace(s)) {
 		return s
 	}
 	return strings.Replace(s, ".", dec, 1)
