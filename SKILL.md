@@ -21,6 +21,7 @@ mdlive build report.md                  # report.html beside it: one file, offli
 mdlive build report.md -o out/page.html
 mdlive build report.md --brand none     # no brand bundle
 mdlive serve report.md --browser vivaldi  # live: rebuilt and reloaded on save
+mdlive serve charla.md --share            # a talk the room follows on its phones
 mdlive example                          # worked pages: informe, datos, arquitectura, superficie
 mdlive example informe ./out            # write one and its data/ to start from
 mdlive doctor                           # what is missing and how to install it
@@ -192,6 +193,12 @@ code whose lines light up group by group, one click each (reveal's syntax)
 - A Vega-Lite or Plotly chart grows on its slide to fill the height left,
   and is back at its page size on the page; one in a column, or a D2 or
   Mermaid diagram, keeps its size.
+- **`mdlive serve charla.md --share`**: the room follows the talk. It
+  serves to the local network and prints a `http://<ip>:<port>/?follow`
+  address per network (LAN, VPN); whoever opens it sees the slide and step
+  you show, as you click, and who joins late starts where you are. Only
+  this machine leads. Other machines get the page and its media, never the
+  `.md`, its data or a hidden file beside it.
 - Start from `mdlive example charla`.
 
 ## Tables and data

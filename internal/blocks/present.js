@@ -16,6 +16,10 @@
   var blank = null, typed = "", typedAt = 0, laser = false, bar, veil, dot, jump, trail, trace = [], tracing = false;
   var ov = null, ovAt = 0, help = null;
   var ink = null, drawing = false, strokes = {}, pen = null; // D: drawing on the slide
+  // serve --share: a page opened with ?follow follows the speaker's slides;
+  // the speaker's page, served, says where it is (see serve.FollowPath).
+  var follower = /[?&]follow(=|&|$)/.test(location.search);
+  var leading = location.protocol.indexOf("http") === 0 && !follower;
 
   function isSection(el, level) {
     return el.tagName === "SECTION" && el.classList.contains("level" + level);
@@ -288,6 +292,7 @@
     ui.textContent = (at + 1) + " / " + slides.length;
     bar.style.width = (slides.length > 1 ? at / (slides.length - 1) * 100 : 100) + "%";
     tell();
+    share();
     paint();
     history.replaceState(null, "", "#slide-" + (at + 1));
     // Charts follow the window's size; a slide's box is not the column's.
@@ -344,6 +349,7 @@
     if (back) back.scrollIntoView();
     dispatchEvent(new Event("resize"));
     tell();
+    share();
   }
   // Slides show in the window; F fills the screen with them and back.
   function toggleFull() {
@@ -366,6 +372,13 @@
     if (fresh) { w.document.open(); w.document.write(speakerPage()); w.document.close(); }
     w.focus();
     tell();
+  }
+  function share() {
+    if (!leading) return;
+    fetch("/_mdlive/follow", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ on: on, slide: at, step: step }) }).then(function (r) {
+      if (r.status === 403 || r.status === 404) leading = false; // not ours to lead
+    }, function () { /* the server went: serve was stopped */ });
   }
   function tell() {
     if (!speaker || speaker.closed) return;
@@ -767,11 +780,20 @@
       if (full && !leaving) exit();
       full = leaving = false;
     });
+    if (follower) {
+      addEventListener("mdlive-follow", function (e) {
+        var d = e.detail;
+        if (!d || !d.on || typeof d.slide !== "number") return;
+        if (!on) enter(d.slide);
+        go(d.slide, d.step);
+      });
+    }
     var m = /^#slide-(\d+)$/.exec(location.hash);
+    if (follower && !m) m = [null, "1"]; // a follower opens on the slides
     // serve reloads on every save: stay on the slide. After the faces load,
     // when the blocks draw, so they draw once at the page's width first.
     if (m) (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () {
-      requestAnimationFrame(function () { enter(+m[1] - 1); });
+      requestAnimationFrame(function () { if (!on) enter(+m[1] - 1); });
     });
   }
   // For the browser check: the slides, shown one by one with every step.

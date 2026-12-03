@@ -7,9 +7,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -31,6 +33,8 @@ const ReloadScript = `<script>
   if (!location.protocol.startsWith("http")) return;
   const es = new EventSource("/_mdlive/events");
   es.addEventListener("reload", () => location.reload());
+  // --share: where the speaker is, for a page opened with ?follow.
+  es.addEventListener("follow", (e) => dispatchEvent(new CustomEvent("mdlive-follow", { detail: JSON.parse(e.data) })));
   es.addEventListener("builderror", (e) => {
     let d = document.getElementById("mdlive-error");
     if (!d) {
@@ -50,6 +54,10 @@ const ReloadScript = `<script>
 // EventsPath is where a served page listens for reloads.
 const EventsPath = "/_mdlive/events"
 
+// FollowPath is where the speaker's page says which slide it shows, for the
+// pages that follow it (serve --share).
+const FollowPath = "/_mdlive/follow"
+
 // Server holds the current page and the browsers listening for changes.
 type Server struct {
 	build  Build
@@ -59,7 +67,16 @@ type Server struct {
 	mu      sync.Mutex
 	page    string // path of the last good page
 	clients map[chan event]bool
+
+	// share serves the page to the network (serve --share), where it may
+	// be followed; follow is the speaker's last slide, for who joins late.
+	share  bool
+	follow string
 }
+
+// Share opens the page to the network: other machines may follow the
+// slides, and see only the page and its media (see ServeHTTP).
+func (s *Server) Share() { s.share = true }
 
 type event struct{ name, data string }
 
@@ -101,10 +118,78 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.events(w, r)
 		return
 	}
+	if r.URL.Path == FollowPath {
+		s.lead(w, r)
+		return
+	}
+	// From another machine, only the page and what it shows: the source's
+	// directory may hold the Markdown, data or a .env, which a guessed name
+	// would otherwise hand to anyone on the network.
+	if s.share && !local(r) && !shown(r.URL.Path) {
+		http.NotFound(w, r)
+		return
+	}
 	s.mu.Lock()
 	page := s.page
 	s.mu.Unlock()
 	Files(page, s.source).ServeHTTP(w, r)
+}
+
+// lead takes the slide the speaker's page shows and tells the followers.
+// Only this machine leads: a follower must not move everyone's slides.
+func (s *Server) lead(w http.ResponseWriter, r *http.Request) {
+	if !s.share {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if r.Method != http.MethodPost || !local(r) {
+		http.Error(w, "only the speaker's machine leads", http.StatusForbidden)
+		return
+	}
+	// Only these fields are passed on: nothing the page sent goes out as is.
+	var st struct {
+		On    bool `json:"on"`
+		Slide int  `json:"slide"`
+		Step  int  `json:"step"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&st); err != nil || st.Slide < 0 || st.Step < 0 {
+		http.Error(w, "bad slide", http.StatusBadRequest)
+		return
+	}
+	b, _ := json.Marshal(st)
+	s.mu.Lock()
+	s.follow = string(b)
+	s.mu.Unlock()
+	s.broadcast(event{"follow", string(b)})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func local(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// shown is a path another machine may fetch: the page, or a medium it
+// shows, never a hidden file.
+func shown(p string) bool {
+	if p == "/" || p == "/index.html" || p == "/favicon.ico" || p == EventsPath {
+		return true
+	}
+	for _, seg := range strings.Split(p, "/") {
+		if strings.HasPrefix(seg, ".") {
+			return false
+		}
+	}
+	switch strings.ToLower(path.Ext(p)) {
+	case ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif", ".mp4", ".webm",
+		".woff", ".woff2", ".ttf", ".otf", ".css", ".js", ".map":
+		return true
+	}
+	return false
 }
 
 // Files serves page at / and, for any other path, the page's own assets
@@ -118,9 +203,10 @@ func Files(page, source string) http.Handler {
 			// Browsers ask for it on their own; a 404 is a console error.
 			w.WriteHeader(http.StatusNoContent)
 			return
-		case EventsPath:
+		case EventsPath, FollowPath:
 			// No server events here (the browser check serves this way):
-			// 204 tells EventSource to stop, without an error to log.
+			// 204 tells EventSource to stop, and the slides that nobody
+			// follows, without an error to log.
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
@@ -159,6 +245,12 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 	}()
 	fmt.Fprint(w, ": connected\n\n")
+	s.mu.Lock()
+	last := s.follow
+	s.mu.Unlock()
+	if last != "" { // who joins late starts where the speaker is
+		fmt.Fprintf(w, "event: follow\ndata: %s\n\n", last)
+	}
 	fl.Flush()
 	for {
 		select {

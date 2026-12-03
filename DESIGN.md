@@ -275,6 +275,12 @@ testdata/               fixtures that must come out clean; traps/ that must fail
   on a key it does not know) paces the talk in the speaker's window: each
   slide is due at its share of the time. Anything but a positive number
   stops.
+- **decided** `serve --share` lets a room follow a talk on its phones, over
+  the reload channel serve already has: the speaker's page posts its slide
+  and step, the server passes on just those numbers to pages opened with
+  ?follow. Only loopback may post, and other machines get the page and its
+  media only, never the files beside the source. No server of its own, no
+  cloud: the room's network.
 - **decided** Slide backgrounds in reveal's syntax. On a colour the words
   are inked white or near black by contrast, so a colour cannot hide them;
   on a picture the build warns, since that is not measured.
