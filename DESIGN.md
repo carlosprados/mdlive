@@ -52,7 +52,8 @@ are a closed catalogue; the closure is what makes the page checkable.
   3D (rotate, zoom).
 - **decided** Every page has a light and a dark theme and a switch between
   them; **dark is the default**. The reader's choice is remembered in the
-  browser. See *Light and dark*.
+  browser, for every mdlive page; mdlive keeps it itself, since Quarto
+  forgets it on a page opened from disk. See *Light and dark*.
 
 ## Why Quarto, and what it lacks
 
