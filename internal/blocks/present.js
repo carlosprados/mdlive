@@ -13,6 +13,7 @@
   var SIZE = 26, FLOOR = 18;
   var main, slides = [], at = 0, step = 0, on = false, full = false, leaving = false, ui, button, moreMark;
   var speaker = null; // the speaker's window, once S opened it
+  var blank = null, typed = "", typedAt = 0, laser = false, bar, veil, dot, jump, trail, trace = [], tracing = false;
 
   function isSection(el, level) {
     return el.tagName === "SECTION" && el.classList.contains("level" + level);
@@ -199,6 +200,7 @@
     follow();
     more();
     ui.textContent = (at + 1) + " / " + slides.length;
+    bar.style.width = (slides.length > 1 ? at / (slides.length - 1) * 100 : 100) + "%";
     tell();
     history.replaceState(null, "", "#slide-" + (at + 1));
     // Charts follow the window's size; a slide's box is not the column's.
@@ -243,6 +245,8 @@
     main.classList.remove("mdlive-cover", "mdlive-first");
     main.style.zoom = main.style.left = main.style.top = main.style.fontSize = "";
     moreMark.hidden = true;
+    setBlank(null);
+    setLaser(false);
     grow(); // back to the page's size
     history.replaceState(null, "", location.pathname + location.search);
     if (document.fullscreenElement) { leaving = true; document.exitFullscreen(); }
@@ -358,6 +362,58 @@
     var t = e.target;
     return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   }
+  // B (or .) blacks the screen, W (or ,) whitens it: the room looks at
+  // the speaker. A clicker's "blank" button sends one of them.
+  function setBlank(c) {
+    blank = c;
+    veil.hidden = !c;
+    if (c) veil.style.background = c;
+  }
+  // L turns the pointer into a dot the back of the room can see.
+  function setLaser(v) {
+    laser = v;
+    document.body.classList.toggle("mdlive-laser", v);
+    if (!v) { dot.hidden = true; trace = []; }
+    trail.hidden = !v;
+  }
+  // The dot leaves a trail that fades in TRAIL ms: the eye follows a stroke
+  // across a projected slide better than a point that jumps.
+  var TRAIL = 350;
+  function drawTrail() {
+    var now = performance.now(), dpr = devicePixelRatio || 1;
+    trace = trace.filter(function (p) { return now - p.t < TRAIL; });
+    if (trail.width !== innerWidth * dpr || trail.height !== innerHeight * dpr) {
+      trail.width = innerWidth * dpr;
+      trail.height = innerHeight * dpr;
+    }
+    var c = trail.getContext("2d");
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, innerWidth, innerHeight);
+    c.lineCap = "round";
+    for (var i = 1; i < trace.length; i++) {
+      var a = 1 - (now - trace[i].t) / TRAIL;
+      c.strokeStyle = "rgba(255, 42, 42, " + (a * 0.8) + ")";
+      c.lineWidth = 2 + a * 12;
+      c.beginPath();
+      c.moveTo(trace[i - 1].x, trace[i - 1].y);
+      c.lineTo(trace[i].x, trace[i].y);
+      c.stroke();
+    }
+    tracing = trace.length > 0;
+    if (tracing) requestAnimationFrame(drawTrail);
+  }
+  // Digits then Enter go to that slide, as in a question on slide 12.
+  function digit(k) {
+    var now = Date.now();
+    if (now - typedAt > 2000) typed = "";
+    typed = (typed + k).slice(-3);
+    typedAt = now;
+    jump.textContent = "→ " + typed;
+    jump.hidden = false;
+    clearTimeout(digit.t);
+    digit.t = setTimeout(function () { typed = ""; jump.hidden = true; }, 2000);
+  }
+
   // act does what a key says, pressed here or in the speaker's window.
   function act(k) {
     if (!on) {
@@ -365,7 +421,22 @@
       if (k === "s" || k === "S") { openSpeaker(); return true; }
       return false;
     }
+    if (blank) {
+      // Any key brings the slide back; the blanking keys toggle.
+      if (/^[bBwW.,]$/.test(k) && (blank === "#000") === /^[bB.]$/.test(k)) { setBlank(null); return true; }
+      if (!/^[bBwW.,]$/.test(k)) { setBlank(null); return true; }
+    }
+    if (/^[0-9]$/.test(k)) { digit(k); return true; }
+    if (k === "Enter" && typed) {
+      var n = +typed;
+      typed = ""; jump.hidden = true;
+      if (n >= 1) go(n - 1, 0);
+      return true;
+    }
     switch (k) {
+      case "b": case "B": case ".": setBlank("#000"); return true;
+      case "w": case "W": case ",": setBlank("#fff"); return true;
+      case "l": case "L": setLaser(!laser); return true;
       case "ArrowRight": case "ArrowDown": case "PageDown": case " ": case "Enter": case "n":
         next(); return true;
       case "ArrowLeft": case "ArrowUp": case "PageUp": case "Backspace":
@@ -403,6 +474,29 @@
     moreMark.setAttribute("aria-hidden", "true");
     document.body.appendChild(moreMark);
     main.addEventListener("scroll", function () { if (on) more(); });
+    bar = document.createElement("div");
+    bar.className = "mdlive-present-bar";
+    veil = document.createElement("div");
+    veil.className = "mdlive-present-veil";
+    veil.hidden = true;
+    dot = document.createElement("div");
+    dot.className = "mdlive-present-laser";
+    dot.hidden = true;
+    trail = document.createElement("canvas");
+    trail.className = "mdlive-present-trail";
+    trail.hidden = true;
+    jump = document.createElement("div");
+    jump.className = "mdlive-present-jump";
+    jump.hidden = true;
+    [bar, veil, trail, dot, jump].forEach(function (el) { el.setAttribute("aria-hidden", "true"); document.body.appendChild(el); });
+    addEventListener("mousemove", function (e) {
+      if (!laser) return;
+      dot.hidden = false;
+      dot.style.left = e.clientX + "px";
+      dot.style.top = e.clientY + "px";
+      trace.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+      if (!tracing) { tracing = true; requestAnimationFrame(drawTrail); }
+    });
     button = document.createElement("button");
     button.type = "button";
     button.className = "mdlive-present-button";
@@ -468,6 +562,7 @@ body.mdlive-present { overflow: hidden; }
    hangs there, and hidden, it measured nothing and dropped them. */
 body.mdlive-present #quarto-content > :not(main),
 body.mdlive-present #quarto-back-to-top,
+body.mdlive-present .quarto-color-scheme-toggle-container,
 body.mdlive-present .mdlive-present-button { display: none !important; }
 body.mdlive-present main {
   position: fixed; z-index: 1000; margin: 0; box-sizing: border-box;
@@ -488,6 +583,26 @@ body.mdlive-present main.mdlive-cover, body.mdlive-present main.mdlive-first {
   display: flex; flex-direction: column; justify-content: safe center;
 }
 .mdlive-present-more { display: none; }
+.mdlive-present-bar, .mdlive-present-veil, .mdlive-present-laser, .mdlive-present-jump, .mdlive-present-trail { display: none; }
+body.mdlive-present .mdlive-present-trail:not([hidden]) {
+  display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1004; pointer-events: none;
+}
+body.mdlive-present .mdlive-present-bar {
+  display: block; position: fixed; left: 0; bottom: 0; height: 4px; z-index: 1001;
+  background: var(--mdlive-brand); transition: width .2s;
+}
+body.mdlive-present .mdlive-present-veil:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 1003; }
+body.mdlive-present.mdlive-laser, body.mdlive-present.mdlive-laser * { cursor: none !important; }
+/* Red whatever the brand: a pointer is read as a pointer, not as a colour. */
+body.mdlive-present .mdlive-present-laser:not([hidden]) {
+  display: block; position: fixed; z-index: 1004; pointer-events: none;
+  width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
+  background: #ff2a2a; box-shadow: 0 0 10px 4px rgba(255, 42, 42, .6);
+}
+body.mdlive-present .mdlive-present-jump:not([hidden]) {
+  display: block; position: fixed; left: 1rem; bottom: .6rem; z-index: 1001;
+  font-size: 1.2rem; color: var(--mdlive-brand); font-variant-numeric: tabular-nums;
+}
 body.mdlive-present .mdlive-present-more:not([hidden]) {
   display: block; position: fixed; left: 50%; bottom: .3rem; z-index: 1001;
   transform: translateX(-50%); font-size: 1.4rem; line-height: 1;

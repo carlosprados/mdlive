@@ -15,13 +15,13 @@ var presentScript string
 // to the screen.
 func PresentScript(lang string, deck bool) string {
 	words := map[string]string{
-		"present": "Present", "key": "P presents, F full screen, S speaker's notes, Esc returns to the page",
+		"present": "Present", "key": "P presents, F full screen, S speaker's notes, ? keys, Esc returns to the page",
 		"speaker": "Speaker's notes", "none": "No notes on this slide", "next": "Next", "last": "Last slide",
 		"reset": "Reset", "step": "step", "closed": "The slides are closed: P or S on the page",
 	}
 	if base(lang) == "es" {
 		words = map[string]string{
-			"present": "Presentar", "key": "P presenta, F pantalla completa, S notas del ponente, Esc vuelve a la página",
+			"present": "Presentar", "key": "P presenta, F pantalla completa, S notas del ponente, ? teclas, Esc vuelve a la página",
 			"speaker": "Notas del ponente", "none": "Sin notas en esta diapositiva", "next": "Siguiente", "last": "Última diapositiva",
 			"reset": "Reiniciar", "step": "paso", "closed": "La presentación está cerrada: P o S en la página",
 		}

@@ -107,7 +107,11 @@ than the screen; the page itself never does.
 Every page can be shown as slides: **P** or the *Presentar* button (bottom
 right) presents in the window, **F** fills the screen and back, the arrows,
 space, PageDown or a clicker step, **T** switches the theme, **S** opens the
-speaker's notes, **Esc** returns to the page. The title block is the first slide, a `#`
+speaker's notes, **Esc** returns to the page. On a slide: **B** or **.**
+blacks the screen and **W** or **,** whitens it (any key brings it back),
+a number then **Enter** goes to that slide, **L** turns the pointer into a
+laser dot with a fading trail; a bar along the bottom shows how far the
+talk has gone. The title block is the first slide, a `#`
 section its cover, each `##` section one slide, laid out at 1280 × 720 and
 zoomed to the screen. Charts, tables and 3D keep working on the slide. The
 URL carries the slide (`#slide-4`), so `mdlive serve` stays on it on save.
