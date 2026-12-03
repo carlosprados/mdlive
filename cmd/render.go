@@ -86,9 +86,12 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 		defer srv.Close()
 		pageURL = "http://" + ln.Addr().String() + "/"
 	}
-	problems, err := check.Run(br, pageURL)
+	problems, warnings, err := check.Run(br, pageURL)
 	if err != nil {
 		return "", dirs, err
+	}
+	for _, w := range warnings {
+		warn(w)
 	}
 	if len(problems) > 0 {
 		var s strings.Builder

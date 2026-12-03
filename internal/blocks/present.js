@@ -8,7 +8,10 @@
 (function () {
   var cfg = JSON.parse(document.getElementById("mdlive-present-config").textContent);
   var W = 1280, H = 720;
-  var main, slides = [], at = 0, step = 0, on = false, full = false, ui, button;
+  // A slide's text size, and the smallest a slide may shrink to so that it
+  // fits: 18 px of 1280 still reads from the back of a room.
+  var SIZE = 26, FLOOR = 18;
+  var main, slides = [], at = 0, step = 0, on = false, full = false, ui, button, moreMark;
 
   function isSection(el, level) {
     return el.tagName === "SECTION" && el.classList.contains("level" + level);
@@ -82,6 +85,47 @@
     main.style.top = (innerHeight - H * z) / 2 / z + "px";
   }
 
+  function over() {
+    return main.scrollHeight - main.clientHeight > 1 || main.scrollWidth - main.clientWidth > 1;
+  }
+  // shrink sets the slide's text as large as fits, down to FLOOR. Steps not
+  // yet shown keep their room, so the size holds for the whole slide; the
+  // figures keep theirs, only the text gives way.
+  function shrink() {
+    var fs = SIZE;
+    main.style.fontSize = "";
+    while (over() && fs > FLOOR) main.style.fontSize = --fs + "px";
+    slides[at].size = fs;
+    more();
+  }
+  // more marks a slide that goes on below the screen, even at FLOOR.
+  function more() {
+    moreMark.hidden = !on || main.scrollTop + main.clientHeight >= main.scrollHeight - 2;
+  }
+  function down() { return main.scrollTop + main.clientHeight < main.scrollHeight - 2; }
+  // A clicker has no scroll: a step's click pages through what is below.
+  function page(d) { main.scrollTop += d * (main.clientHeight - 96); more(); }
+
+  // follow brings what the step just revealed into the screen, the first of
+  // it before the rest, when the slide runs past it even shrunk.
+  function follow() {
+    if (step === 0) { main.scrollTop = 0; return; }
+    var box = main.getBoundingClientRect(), k = box.height / main.offsetHeight || 1;
+    var top = Infinity, bottom = -Infinity, pad = 24 * k;
+    main.querySelectorAll('[data-mdlive-step="' + step + '"]').forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (!r.height) return; // on another slide
+      top = Math.min(top, r.top);
+      bottom = Math.max(bottom, r.bottom);
+    });
+    if (top === Infinity) return;
+    var by = 0;
+    if (bottom > box.bottom - pad) by = Math.min(bottom - box.bottom + pad, top - box.top - pad);
+    else if (top < box.top + pad) by = top - box.top - pad;
+    // Rectangles are on the screen's scale, scrollTop on the slide's.
+    if (by) main.scrollTop += by / k;
+  }
+
   function show() {
     var s = slides[at];
     document.querySelectorAll(".mdlive-on").forEach(function (el) { el.classList.remove("mdlive-on"); });
@@ -91,23 +135,35 @@
     document.querySelectorAll("[data-mdlive-step]").forEach(function (el) {
       el.classList.toggle("mdlive-later", +el.getAttribute("data-mdlive-step") > step);
     });
-    main.scrollTop = 0;
+    shrink();
+    follow();
+    more();
     ui.textContent = (at + 1) + " / " + slides.length;
     history.replaceState(null, "", "#slide-" + (at + 1));
     // Charts follow the window's size; a slide's box is not the column's.
-    requestAnimationFrame(function () { dispatchEvent(new Event("resize")); });
+    // Redrawn, a chart may change height: fit the text again.
+    requestAnimationFrame(function () {
+      dispatchEvent(new Event("resize"));
+      requestAnimationFrame(function () { if (on) { shrink(); follow(); } });
+    });
   }
 
   function go(i, k) {
     at = Math.max(0, Math.min(slides.length - 1, i));
     step = k === "last" ? slides[at].steps : Math.max(0, Math.min(slides[at].steps, k || 0));
+    main.scrollTop = 0;
     show();
+    if (k === "last") { main.scrollTop = main.scrollHeight; more(); }
   }
   function next() {
-    if (step < slides[at].steps) { step++; show(); } else if (at < slides.length - 1) go(at + 1, 0);
+    if (step < slides[at].steps) { step++; show(); }
+    else if (down()) page(1);
+    else if (at < slides.length - 1) go(at + 1, 0);
   }
   function prev() {
-    if (step > 0) { step--; show(); } else if (at > 0) go(at - 1, "last");
+    if (step > 0) { step--; show(); }
+    else if (main.scrollTop > 0) page(-1);
+    else if (at > 0) go(at - 1, "last");
   }
 
   function enter(i, fullscreen) {
@@ -127,7 +183,8 @@
     document.body.classList.remove("mdlive-present");
     document.querySelectorAll(".mdlive-on, .mdlive-later").forEach(function (el) { el.classList.remove("mdlive-on", "mdlive-later"); });
     main.classList.remove("mdlive-cover", "mdlive-first");
-    main.style.zoom = main.style.left = main.style.top = "";
+    main.style.zoom = main.style.left = main.style.top = main.style.fontSize = "";
+    moreMark.hidden = true;
     history.replaceState(null, "", location.pathname + location.search);
     if (full && document.fullscreenElement) document.exitFullscreen();
     full = false;
@@ -167,7 +224,14 @@
     ui.className = "mdlive-present-count";
     ui.setAttribute("aria-live", "polite");
     document.body.appendChild(ui);
-    button = document.createElement("button");
+    moreMark = document.createElement("div");
+    moreMark.className = "mdlive-present-more";
+    moreMark.textContent = "▾";
+    moreMark.hidden = true;
+    moreMark.setAttribute("aria-hidden", "true");
+    document.body.appendChild(moreMark);
+    main.addEventListener("scroll", function () { if (on) more(); });
+    button =document.createElement("button");
     button.type = "button";
     button.className = "mdlive-present-button";
     button.textContent = "▶ " + cfg.words.present;
@@ -193,6 +257,13 @@
     count: function () { return slides.length; },
     title: function (i) { return slides[i] && slides[i].title; },
     show: function (i) { if (!on) enter(i, false); go(i, "last"); return true; },
+    // The slide shown, its text fitted again after its charts drew.
+    fit: function () {
+      shrink();
+      return { size: slides[at].size, of: SIZE, floor: FLOOR,
+        down: Math.round(main.scrollHeight - main.clientHeight),
+        right: Math.round(main.scrollWidth - main.clientWidth) };
+    },
     exit: function () { exit(); return true; }
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
@@ -230,15 +301,25 @@ body.mdlive-present main {
 }
 body.mdlive-present main [data-mdlive-part]:not(.mdlive-on) { display: none !important; }
 body.mdlive-present main .mdlive-later { visibility: hidden; }
-body.mdlive-present main h2 { font-size: 1.7em; margin: 0 0 .7em; }
-body.mdlive-present main h1 { font-size: 2.4em; }
-/* A section's cover and the title slide sit in the middle of the screen. */
+/* Headings in px: a slide's text shrinks to fit, its title stays the size
+   of every other slide's. */
+body.mdlive-present main h2 { font-size: 44px; margin: 0 0 18px; }
+body.mdlive-present main h1 { font-size: 62px; }
+/* A section's cover and the title slide sit in the middle of the screen;
+   safe: one taller than the screen starts at its top, not above it, where
+   no scroll reaches. */
 body.mdlive-present main.mdlive-cover, body.mdlive-present main.mdlive-first {
-  display: flex; flex-direction: column; justify-content: center;
+  display: flex; flex-direction: column; justify-content: safe center;
+}
+.mdlive-present-more { display: none; }
+body.mdlive-present .mdlive-present-more:not([hidden]) {
+  display: block; position: fixed; left: 50%; bottom: .3rem; z-index: 1001;
+  transform: translateX(-50%); font-size: 1.4rem; line-height: 1;
+  color: var(--mdlive-brand); pointer-events: none;
 }
 body.mdlive-present main.mdlive-cover h1 { border: 0; margin: 0; }
 body.mdlive-present main.mdlive-first #title-block-header { border: 0; margin: 0; }
-body.mdlive-present main.mdlive-first .title { font-size: 2.6em; }
+body.mdlive-present main.mdlive-first .title { font-size: 68px; }
 body.mdlive-present .mdlive-present-count {
   display: block; position: fixed; right: 1rem; bottom: .6rem; z-index: 1001;
   font-size: .85rem; color: var(--mdlive-muted);

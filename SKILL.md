@@ -144,10 +144,15 @@ what to say: never shown, on the page or on a slide
 :::
 ````
 
-- **In a talk (`style: slides`), a slide that does not fit 1280 × 720 with
-  every step shown stops the build**, by number, title and pixels: split it
-  with another `##` or cut it. A page that is not a talk may be presented too;
-  a long section then scrolls on its slide.
+- A slide too long for the screen shrinks its text to fit, down to 18 px
+  of 26; titles keep their size. Past that, each click brings what it reveals
+  into view, a click with nothing left to reveal pages down, and ▾ marks
+  more below: a clicker reaches the end of any list.
+- **In a talk (`style: slides`), a slide that does not fit 1280 × 720 even at
+  18 px, with every step shown, stops the build**, by number, title and
+  pixels; one that fits only shrunk warns with its size. Fix either by
+  splitting it with another `##` or cutting it. A page that is not a talk
+  may be presented too; nothing is held to the screen there.
 - Figures keep their page size on a slide: give a chart a `height` that fits.
 - Start from `mdlive example charla`.
 
