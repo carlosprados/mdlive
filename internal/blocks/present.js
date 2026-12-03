@@ -60,9 +60,15 @@
   function steps(s) {
     var n = 0, mark = function (el, k) { if (!el.hasAttribute("data-mdlive-step")) el.setAttribute("data-mdlive-step", k); };
     s.body.forEach(function (root) {
-      var found = [].slice.call(root.querySelectorAll(".mdlive-pause, .incremental li"));
+      var found = [].slice.call(root.querySelectorAll(".mdlive-pause, .incremental li, .mdlive-lines"));
       if (root.matches(".mdlive-pause")) found.unshift(root);
       found.forEach(function (f) {
+        if (f.matches(".mdlive-lines")) {
+          // Each group of lines after the first is one more step.
+          f.mdliveGroups = groups(f.getAttribute("data-lines"));
+          f.mdliveAt = f.mdliveGroups.slice(1).map(function () { return ++n; });
+          return;
+        }
         if (f.tagName === "LI") {
           if (f.parentElement.firstElementChild === f) return;
           mark(f, ++n);
@@ -104,6 +110,35 @@
     });
     var t = parts.join(" · ");
     return t.length > 200 ? t.slice(0, 200) + "…" : t;
+  }
+
+  // groups reads "1-3|5|7-9" as the lines each step lights: an empty group
+  // (a leading |) lights them all.
+  function groups(spec) {
+    return (spec || "").split("|").map(function (g) {
+      var on = {};
+      g.split(",").forEach(function (r) {
+        var m = /^\s*(\d+)\s*(?:-\s*(\d+))?\s*$/.exec(r);
+        if (!m) return;
+        for (var i = +m[1]; i <= +(m[2] || m[1]); i++) on[i] = true;
+      });
+      return Object.keys(on).length ? on : null;
+    });
+  }
+  // light dims the lines of each stepped block that this step does not
+  // light; on the page every line reads.
+  function light() {
+    document.querySelectorAll(".mdlive-lines").forEach(function (box) {
+      var g = null;
+      if (on && box.mdliveGroups) {
+        var k = box.mdliveAt.filter(function (a) { return a <= step; }).length;
+        g = box.mdliveGroups[k];
+      }
+      var lines = box.querySelectorAll("pre code > span");
+      [].forEach.call(lines, function (l, i) {
+        l.classList.toggle("mdlive-dim", !!g && !g[i + 1]);
+      });
+    });
   }
 
   function fit() {
@@ -196,6 +231,7 @@
     document.querySelectorAll("[data-mdlive-step]").forEach(function (el) {
       el.classList.toggle("mdlive-later", +el.getAttribute("data-mdlive-step") > step);
     });
+    light();
     shrink();
     grow();
     follow();
@@ -247,6 +283,7 @@
     main.style.zoom = main.style.left = main.style.top = main.style.fontSize = "";
     moreMark.hidden = true;
     if (ov) ov.hidden = true;
+    light();
     setBlank(null);
     setLaser(false);
     grow(); // back to the page's size
@@ -674,6 +711,9 @@ body.mdlive-present main.mdlive-cover, body.mdlive-present main.mdlive-first {
   display: flex; flex-direction: column; justify-content: safe center;
 }
 .mdlive-present-more { display: none; }
+/* Lines a step does not light fade back; the lit ones read as before. */
+body.mdlive-present .mdlive-lines pre code > span { transition: opacity .2s; }
+body.mdlive-present .mdlive-lines pre code > span.mdlive-dim { opacity: .3; }
 /* The brand's logo opens the title slide at a projector's size. */
 body.mdlive-present main.mdlive-first .mdlive-logo { margin: 0 0 40px; }
 body.mdlive-present main.mdlive-first .mdlive-logo img { height: 80px; }

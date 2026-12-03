@@ -100,6 +100,9 @@ func Render(o Options) (string, error) {
 	if err := os.WriteFile(filepath.Join(o.Work, "head.html"), []byte(head), 0o644); err != nil {
 		return "", err
 	}
+	if err := os.WriteFile(filepath.Join(o.Work, "mdlive-pre.lua"), []byte(preFilter), 0o644); err != nil {
+		return "", err
+	}
 	if err := os.WriteFile(filepath.Join(o.Work, "mdlive.lua"), []byte(luaFilter), 0o644); err != nil {
 		return "", err
 	}
@@ -124,6 +127,9 @@ func Render(o Options) (string, error) {
 
 // page is the .qmd: the author's metadata, then what mdlive decides.
 func page(o Options) ([]byte, error) {
+	if err := codeSteps(o.Doc.Body); err != nil {
+		return nil, fmt.Errorf("%s: %w", o.Doc.Path, err)
+	}
 	meta := map[string]any{}
 	for k, v := range o.Doc.Meta {
 		meta[k] = v
@@ -173,7 +179,7 @@ func page(o Options) ([]byte, error) {
 		meta["mdlive-date"] = d
 		delete(meta, "date")
 	}
-	meta["filters"] = append(filters(meta), "mdlive.lua")
+	meta["filters"] = append(append([]any{"mdlive-pre.lua"}, filters(meta)...), "mdlive.lua")
 	front, err := yaml.Marshal(meta)
 	if err != nil {
 		return nil, err
@@ -357,6 +363,21 @@ func filters(meta map[string]any) []any {
 	}
 	return append(out, "quarto")
 }
+
+// preFilter runs before Quarto's own filters, for what they would drop.
+// Code stepped line by line on a slide, reveal's code-line-numbers="1-3|5":
+// Quarto keeps only "number the lines" and loses the steps, exit 0. They
+// are kept on a box around the block, which the slides step through (a
+// step that is not lines stopped before, in codeSteps).
+const preFilter = `function CodeBlock(c)
+  local v = c.attributes["code-line-numbers"]
+  if v and v ~= "true" and v ~= "false" then
+    c.attributes["code-line-numbers"] = nil
+    c.classes:insert("number-lines")
+    return pandoc.Div({c}, pandoc.Attr("", {"mdlive-lines"}, {{"lines", v}}))
+  end
+end
+`
 
 // luaFilter runs after Quarto's own filters. Meta puts back the date Quarto
 // could not parse. Table wraps each table in a box that scrolls sideways: a
