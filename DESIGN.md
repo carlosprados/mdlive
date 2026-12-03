@@ -275,6 +275,9 @@ testdata/               fixtures that must come out clean; traps/ that must fail
   on a key it does not know) paces the talk in the speaker's window: each
   slide is due at its share of the time. Anything but a positive number
   stops.
+- **decided** Slide backgrounds in reveal's syntax. On a colour the words
+  are inked white or near black by contrast, so a colour cannot hide them;
+  on a picture the build warns, since that is not measured.
 - **decided** Code steps line by line with reveal's and Quarto's
   `code-line-numbers="1-3|5"`, so a reveal source works as written. Quarto's
   HTML keeps only the numbering, so a filter that runs before Quarto's keeps
