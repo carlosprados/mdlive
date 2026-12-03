@@ -245,6 +245,15 @@ func TestTablesLeaveChartLinks(t *testing.T) {
 // A number from the data prints with the page's decimal mark wherever it
 // lands, as spelled (24.0 is 24,0), with no thousands marks unless a column
 // asks: a year or a postcode must read as written. A quoted value is text.
+func TestDecimalMarkThousandsDot(t *testing.T) {
+	// The same cases as mdbrand's (invariant 13).
+	for in, want := range map[string]string{"1.065": "1.065", "-12.500": "-12.500", "0.192": "0,192", "24.0": "24,0", "1065.5": "1065,5", "1.0650": "1,0650"} {
+		if got := DecimalMark(in, "es"); got != want {
+			t.Errorf("DecimalMark(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestDecimalMark(t *testing.T) {
 	s, _ := tree(t, map[string]string{
 		"data/g.yaml":   "- {id: A, w: 24.0, n: 3125, cp: 28001, v: \"1.10\"}\n- {id: B, w: 11.75, n: 860, cp: 50001, v: \"2.0\"}\n",
