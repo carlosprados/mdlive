@@ -16,8 +16,9 @@ func TestHeadMeta(t *testing.T) {
 	}
 	got, err := headMeta(map[string]any{
 		"title":         `Flota "IoT"`,
+		"lang":          "es-ES",
 		"description":   "Cifras del mes",
-		"canonical-url": "https://example.org/live/flota/",
+		"canonical-url": "https://www.example.org/live/flota/",
 		"image":         "og.png",
 		"robots":        "noindex",
 		"favicon":       "icon.svg",
@@ -29,9 +30,11 @@ func TestHeadMeta(t *testing.T) {
 		`<meta name="generator" content="mdlive v9.9.9">`,
 		`<meta property="og:title" content="Flota &#34;IoT&#34;">`,
 		`<meta property="og:description" content="Cifras del mes">`,
-		`<meta property="og:url" content="https://example.org/live/flota/">`,
-		`<meta property="og:image" content="https://example.org/live/flota/og.png">`,
+		`<meta property="og:url" content="https://www.example.org/live/flota/">`,
+		`<meta property="og:image" content="https://www.example.org/live/flota/og.png">`,
 		`<meta name="twitter:card" content="summary_large_image">`,
+		`<meta property="og:site_name" content="example.org">`,
+		`<meta property="og:locale" content="es_ES">`,
 		`<meta name="robots" content="noindex">`,
 		`<link rel="icon" href="data:image/svg+xml;base64,PHN2Zy8+">`,
 	} {

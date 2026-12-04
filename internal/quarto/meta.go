@@ -78,6 +78,8 @@ func headMeta(meta map[string]any, dir, generator string) (string, error) {
 		tag("property", "og:title", title)
 		tag("property", "og:description", desc)
 		tag("property", "og:url", canon)
+		tag("property", "og:site_name", siteName(canon))
+		tag("property", "og:locale", locale(meta["lang"]))
 		tag("property", "og:image", image)
 		card := "summary"
 		if image != "" {
@@ -110,6 +112,30 @@ func headMeta(meta map[string]any, dir, generator string) (string, error) {
 		fmt.Fprintf(&b, "<link rel=\"icon\" href=\"%s\"%s>\n", html.EscapeString(href), ext)
 	}
 	return b.String(), nil
+}
+
+// siteName is the host the page is published on: a preview shows it above
+// the title, and the address is the one name that is always the site's (a
+// bundle's display_name is its author, its footer often empty).
+func siteName(canon string) string {
+	u, err := url.Parse(canon)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(u.Hostname(), "www.")
+}
+
+// locale is lang in Open Graph's spelling, es_ES for es-ES.
+func locale(v any) string {
+	s, _ := v.(string)
+	lang, region, ok := strings.Cut(strings.TrimSpace(strings.ReplaceAll(s, "_", "-")), "-")
+	if lang == "" {
+		return ""
+	}
+	if !ok {
+		return strings.ToLower(lang)
+	}
+	return strings.ToLower(lang) + "_" + strings.ToUpper(region)
 }
 
 func absolute(s string) bool {
