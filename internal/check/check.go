@@ -171,8 +171,26 @@ func Run(br *browser.Browser, pageURL string) (problems, warnings []string, err 
 	if u, err := url.Parse(pageURL); err == nil {
 		own = u.Host
 	}
+	// A favicon the front matter points at the site (/favicon.svg) is the
+	// site's to serve: from disk it cannot load, and the tab only loses its
+	// icon. Every other failed load still stops.
+	var icons []string
+	if err := page.Eval(`[...document.querySelectorAll("link[rel~=icon]")].map(l => l.href).filter(h => !h.startsWith("data:"))`, &icons, 5*time.Second); err != nil {
+		return nil, nil, err
+	}
+	siteIcon := func(text string) bool {
+		for _, h := range icons {
+			if strings.Contains(text, h) {
+				return true
+			}
+		}
+		return false
+	}
 	offline := map[string]bool{}
 	for _, e := range events() {
+		if siteIcon(e.Text) {
+			continue
+		}
 		switch e.Kind {
 		case "request":
 			u, err := url.Parse(e.Text)
