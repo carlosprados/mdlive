@@ -68,6 +68,31 @@ Texto, listas, tablas Markdown, imágenes relativas al fichero, código.
 - The brand: `--brand` > front matter > `~/.config/mdlive/config.yaml`
   (`brand:`), else mdbrand's configuration. Bundles are mdbrand's own, found in
   `--brands-dir`, `MDLIVE_BRANDS_DIR`, mdlive's or mdbrand's `brands_dir`.
+- A page published on a site says what it is to search engines and link
+  previews (LinkedIn, Slack, X) from top-level keys, which mdbrand reads as
+  pandoc metadata and ignores:
+
+  ```yaml
+  title: La flota en noviembre
+  description: Cifras del mes y lo que viene      # meta description, og:description
+  canonical-url: https://example.org/live/flota/  # link rel=canonical, og:url
+  image: og.png                 # og:image; a path is read against canonical-url
+  robots: index, follow
+  favicon: /favicon.svg         # the site's; a file beside the source goes inside
+  ```
+
+  `title` is og:title; an `image` makes the preview a large card. A path
+  in `image` with no `canonical-url`, or a `canonical-url` that is not a
+  whole address, stops the build: a preview needs the whole address.
+  Every page says `<meta name="generator" content="mdlive vX.Y.Z">`.
+- Warnings go to stderr, one line each starting `mdlive: warning: `; a
+  quiet build writes only its result line to stdout. A script that
+  publishes can fail on any stderr.
+- On a static host the page is one file and needs no server. Its scripts,
+  styles and faces are `data:` URIs and Vega compiles with eval, so a
+  Content-Security-Policy must allow `script-src 'unsafe-inline'
+  'unsafe-eval' data:`, `style-src 'unsafe-inline' data:` and
+  `font-src data:` on the page's path.
 
 ## Running serve from an agent
 

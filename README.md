@@ -43,6 +43,11 @@ mdlive is built for AI agents first: `SKILL.md` is embedded in the binary and
   save of the source, its data or the brand, and reloads it. A save that does
   not build keeps the last good page with the error over it. It listens on
   localhost; `--listen 0.0.0.0:PORT` is the only way it reaches the network.
+- **Ready for a site.** `description`, `canonical-url`, `image`, `robots`
+  and `favicon` in the front matter give the page its link preview (Open
+  Graph, Twitter card) and its icon; the page names the mdlive that wrote
+  it. Published on a static host it is still one file and posts nothing
+  back. The Content-Security-Policy it needs is in SKILL.md.
 
 The brand comes from `--brand`, else the front matter (`mdlive: {brand: x}`,
 or `mdbrand: {brand: x}` so one source builds both), else the configuration.

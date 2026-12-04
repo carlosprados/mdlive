@@ -49,6 +49,9 @@ type Options struct {
 	// Libraries are vendored scripts the page loads (see package assets),
 	// only those its blocks need: the chart stack alone is 830 KB.
 	Libraries []string
+	// Generator is mdlive's version, said in the page: a committed page
+	// tells which mdlive wrote it.
+	Generator string
 }
 
 // Render writes the project into o.Work and renders it. It returns the path
@@ -89,7 +92,11 @@ func Render(o Options) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	head := "<style>\n" + faces + accents(light, dark) + "</style>\n"
+	about, err := headMeta(o.Doc.Meta, filepath.Dir(o.Doc.Path), o.Generator)
+	if err != nil {
+		return "", err
+	}
+	head := about + "<style>\n" + faces + accents(light, dark) + "</style>\n"
 	if len(o.Libraries) > 0 {
 		tags, err := assets.Write(o.Work, o.Libraries)
 		if err != nil {
