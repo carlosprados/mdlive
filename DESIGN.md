@@ -161,6 +161,11 @@ What Quarto does not do, and mdlive must:
   primary kept where it passes (Amplía's orange passes as a fill and as
   words on dark, where it fails on white) and lightened where it does not.
   The derivation is deterministic and tested, like mdbrand's darkened accent.
+  The ground is the brand's own dark where it has one: `slides.background`,
+  which mdbrand already puts behind a deck's cover and sections, when it sits
+  at 12:1 or more from white; else #15181B. With it comes `slides.logo`, the
+  mark drawn for that ground. Both are mdbrand's keys, so the bundle stays
+  one file for both tools, and a page on a site sits on the site's ground.
 - **Figures follow the switch.** Theming the page leaves every figure in the
   colours it was drawn with: a white chart in a dark page. Vega is embedded
   again with the dark `config`; Plotly is drawn again with the

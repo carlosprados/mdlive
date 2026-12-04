@@ -14,9 +14,7 @@ import (
 // spec's own: the brand fills only what the author left unset, at any depth
 // (mdbrand's invariant 21), and the spec itself is never rewritten.
 func Theme(b brand.Brand, lang string) (string, error) {
-	light, dark, err := theme.Derive(theme.Brand{
-		Primary: b.Primary, Text: b.Text, Rule: b.Rule, Link: b.Link, Accent: b.Accent,
-	})
+	light, dark, err := theme.Derive(b.Colours())
 	if err != nil {
 		return "", err
 	}

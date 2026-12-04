@@ -65,3 +65,25 @@ func TestDeriveRefusesAColourItCannotRead(t *testing.T) {
 		t.Error("a named colour passed")
 	}
 }
+
+// A brand's own dark is the page's ground, and every colour is held to its
+// ratio against it; a light slides background is not a dark ground.
+func TestBrandGround(t *testing.T) {
+	b := Brand{Primary: "#0EA5E9", Text: "#0F172A", Rule: "#94A3B8", Link: "#0369A1", Accent: "#0369A1"}
+	for ground, want := range map[string]string{"": DarkGround, "#05080D": "#05080D", "#222629": "#222629", "#F2EDF5": DarkGround, "#3A4A5A": DarkGround} {
+		b.Ground = ground
+		_, dark, err := Derive(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dark.Background != want {
+			t.Errorf("ground %q: page on %s, want %s", ground, dark.Background, want)
+		}
+		if r := Contrast(dark.Foreground, dark.Background); r < Body {
+			t.Errorf("ground %q: text at %.2f:1", ground, r)
+		}
+		if r := Contrast(dark.Link, dark.Background); r < Text {
+			t.Errorf("ground %q: links at %.2f:1", ground, r)
+		}
+	}
+}

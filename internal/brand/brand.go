@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/carlosprados/mdlive/internal/theme"
 )
 
 // Brand is what a page takes from a bundle. Colours are "#RRGGBB".
@@ -33,6 +35,17 @@ type Brand struct {
 	// machine, and those are the bundle's faces a reader can have. A desktop
 	// licence (Gotham's) does not cover a web page.
 	Body, Display, Mono string
+	// Ground is slides.background: the brand's own dark, which mdbrand's
+	// decks put behind their cover and sections. The dark page takes it
+	// when it is dark (see theme.Derive). "" is none.
+	Ground string
+	// DarkLogo is slides.logo, absolute: the mark made for Ground.
+	DarkLogo string
+}
+
+// Colours is what the palettes are derived from.
+func (b Brand) Colours() theme.Brand {
+	return theme.Brand{Primary: b.Primary, Text: b.Text, Rule: b.Rule, Link: b.Link, Accent: b.Accent, Ground: b.Ground}
 }
 
 // None is the built-in brand, for a page with no bundle.
@@ -59,6 +72,10 @@ type file struct {
 	Figures struct {
 		Palette []string `yaml:"palette"`
 	} `yaml:"figures"`
+	Slides struct {
+		Background string `yaml:"background"`
+		Logo       string `yaml:"logo"`
+	} `yaml:"slides"`
 	Fonts struct {
 		Office struct {
 			Body    string `yaml:"body"`
@@ -145,6 +162,13 @@ func parse(raw []byte, bdir string) (Brand, error) {
 			b.Named[n] = c
 		}
 	}
+	if v := f.Slides.Background; v != "" {
+		c, err := hex(v)
+		if err != nil {
+			return Brand{}, fmt.Errorf("brand %s: slides.background: %w", f.Name, err)
+		}
+		b.Ground = c
+	}
 	for i, v := range f.Figures.Palette {
 		c, err := hex(v)
 		if err != nil {
@@ -152,15 +176,21 @@ func parse(raw []byte, bdir string) (Brand, error) {
 		}
 		b.Series = append(b.Series, c)
 	}
-	if f.Logo != "" {
-		p := f.Logo
+	for _, l := range []struct {
+		dst      *string
+		key, rel string
+	}{{&b.Logo, "logo", f.Logo}, {&b.DarkLogo, "slides.logo", f.Slides.Logo}} {
+		if l.rel == "" {
+			continue
+		}
+		p := l.rel
 		if !filepath.IsAbs(p) {
 			p = filepath.Join(bdir, p)
 		}
 		if _, err := os.Stat(p); err != nil {
-			return Brand{}, fmt.Errorf("brand %s: logo %s: %w", f.Name, f.Logo, err)
+			return Brand{}, fmt.Errorf("brand %s: %s %s: %w", f.Name, l.key, l.rel, err)
 		}
-		b.Logo = p
+		*l.dst = p
 	}
 	o := f.Fonts.Office
 	if o.Body != "" {

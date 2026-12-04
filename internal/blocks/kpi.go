@@ -301,7 +301,7 @@ func (r *Result) kpiStyle() string {
 	r.kpiStyled = true
 	light, dark := theme.Palette{Background: "#FFFFFF", Foreground: "#212529", Primary: "#0D6EFD"}, theme.Palette{Background: theme.DarkGround, Foreground: "#DEE2E6", Primary: "#6EA8FE"}
 	if r.Brand != nil {
-		if l, d, err := theme.Derive(theme.Brand{Primary: r.Brand.Primary, Text: r.Brand.Text, Rule: r.Brand.Rule, Link: r.Brand.Link, Accent: r.Brand.Accent}); err == nil {
+		if l, d, err := theme.Derive(r.Brand.Colours()); err == nil {
 			light, dark = l, d
 		}
 	}

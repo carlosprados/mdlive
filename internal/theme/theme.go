@@ -28,9 +28,28 @@ const (
 	DarkGround  = "#15181B"
 )
 
-// Brand is the brand's colours as written, "#RRGGBB".
+// Brand is the brand's colours as written, "#RRGGBB". Ground is the brand's
+// own dark, "" for none.
 type Brand struct {
 	Primary, Text, Rule, Link, Accent string
+	Ground                            string
+}
+
+// OwnGround is how far a brand's dark must sit from white to be the page's
+// ground: body text is held to 9:1 on it, and the cards and code blocks a
+// step lighter still need room.
+const OwnGround = 12.0
+
+// Dark is the dark page's ground: the brand's own dark where it is dark
+// enough, else DarkGround. A light slides background is a choice for
+// slides, not a dark ground, and is left to them.
+func (b Brand) Dark() string {
+	if b.Ground != "" {
+		if _, err := parse(b.Ground); err == nil && Contrast(b.Ground, LightGround) >= OwnGround {
+			return normal(b.Ground)
+		}
+	}
+	return DarkGround
 }
 
 // Palette is one theme's colours.
@@ -40,7 +59,8 @@ type Palette struct {
 
 // Derive gives the light and the dark palette. Light keeps every colour the
 // brand chose where it reads on white and darkens it where it does not;
-// dark lightens each in its own hue until it reads on DarkGround.
+// dark lightens each in its own hue until it reads on the dark ground, the
+// brand's own where it has one (see Brand.Dark).
 func Derive(b Brand) (light, dark Palette, err error) {
 	for _, c := range []string{b.Primary, b.Text, b.Rule, b.Link, b.Accent} {
 		if _, err := parse(c); err != nil {
@@ -55,13 +75,14 @@ func Derive(b Brand) (light, dark Palette, err error) {
 		Link:       Reach(b.Link, LightGround, Text),
 		Accent:     Reach(b.Accent, LightGround, Text),
 	}
+	g := b.Dark()
 	dark = Palette{
-		Background: DarkGround,
-		Foreground: Reach(b.Text, DarkGround, Body),
-		Primary:    Reach(b.Primary, DarkGround, Graphics),
-		Rule:       Reach(b.Rule, DarkGround, 1.6),
-		Link:       Reach(b.Link, DarkGround, Text),
-		Accent:     Reach(b.Accent, DarkGround, Text),
+		Background: g,
+		Foreground: Reach(b.Text, g, Body),
+		Primary:    Reach(b.Primary, g, Graphics),
+		Rule:       Reach(b.Rule, g, 1.6),
+		Link:       Reach(b.Link, g, Text),
+		Accent:     Reach(b.Accent, g, Text),
 	}
 	return light, dark, nil
 }

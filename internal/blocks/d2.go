@@ -73,10 +73,7 @@ func (r *Result) diagram(src []byte, dir string, b block) (string, error) {
 	if r.Brand == nil {
 		return "", fmt.Errorf("%s: no brand to draw it with", b)
 	}
-	light, dark, err := theme.Derive(theme.Brand{
-		Primary: r.Brand.Primary, Text: r.Brand.Text, Rule: r.Brand.Rule,
-		Link: r.Brand.Link, Accent: r.Brand.Accent,
-	})
+	light, dark, err := theme.Derive(r.Brand.Colours())
 	if err != nil {
 		return "", err
 	}

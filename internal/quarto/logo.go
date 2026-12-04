@@ -21,35 +21,56 @@ const LogoPx = 44
 var hexRe = regexp.MustCompile(`#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b`)
 
 // darkSVG is the logo for the dark ground: every colour that does not reach
-// 3:1 there is lightened in its own hue. The light theme keeps the logo as
+// 3:1 on ground is lightened in its own hue. The light theme keeps the logo as
 // the brand prints it on paper.
-func darkSVG(svg string) string {
+func darkSVG(svg, ground string) string {
 	return hexRe.ReplaceAllStringFunc(svg, func(c string) string {
 		if len(c) == 4 {
 			c = "#" + strings.Repeat(c[1:2], 2) + strings.Repeat(c[2:3], 2) + strings.Repeat(c[3:4], 2)
 		}
-		return theme.Reach(c, theme.DarkGround, theme.Graphics)
+		return theme.Reach(c, ground, theme.Graphics)
 	})
 }
 
 // logoHTML is the logo in both themes, or "" when the brand has none.
-func logoHTML(path string) (string, error) {
+// darkPath is the brand's mark made for the dark ground, or "".
+func logoHTML(path, darkPath, ground string) (string, error) {
 	if path == "" {
 		return "", nil
 	}
-	raw, err := os.ReadFile(path)
+	read := func(p string) ([]byte, string, string, error) {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return nil, "", "", err
+		}
+		ext := strings.ToLower(filepath.Ext(p))
+		mime := map[string]string{".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}[ext]
+		if mime == "" {
+			return nil, "", "", fmt.Errorf("logo %s: mdlive shows svg, png, jpg and webp logos", p)
+		}
+		return raw, ext, mime, nil
+	}
+	uri := func(mime string, b []byte) string {
+		return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(b)
+	}
+	raw, ext, mime, err := read(path)
 	if err != nil {
 		return "", err
 	}
-	ext := strings.ToLower(filepath.Ext(path))
-	mime := map[string]string{".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}[ext]
-	if mime == "" {
-		return "", fmt.Errorf("logo %s: mdlive shows svg, png, jpg and webp logos", path)
-	}
-	uri := func(b []byte) string { return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(b) }
-	light, dark, plate := uri(raw), uri(raw), ""
-	if ext == ".svg" {
-		dark = uri([]byte(darkSVG(string(raw))))
+	light, dark, plate := uri(mime, raw), uri(mime, raw), ""
+	if darkPath != "" {
+		// Drawn for this ground by the brand: a picture needs no plate, and
+		// an SVG is still held to 3:1, which leaves colours that reach it.
+		draw, dext, dmime, err := read(darkPath)
+		if err != nil {
+			return "", err
+		}
+		if dext == ".svg" {
+			draw = []byte(darkSVG(string(draw), ground))
+		}
+		dark = uri(dmime, draw)
+	} else if ext == ".svg" {
+		dark = uri(mime, []byte(darkSVG(string(raw), ground)))
 	} else {
 		// A picture cannot be recoloured: on the dark ground it sits on a
 		// light plate, as a printed logo would.

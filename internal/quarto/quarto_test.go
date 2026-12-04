@@ -58,7 +58,7 @@ func TestAccents(t *testing.T) {
 // ground, and only the ones that do not are lightened: Amplía's orange and
 // grey pass, a near-black wordmark would vanish.
 func TestDarkSVG(t *testing.T) {
-	out := darkSVG(`<path style="fill:#f68e1b"/><path fill="#a3a5a4"/><text fill="#222"/>`)
+	out := darkSVG(`<path style="fill:#f68e1b"/><path fill="#a3a5a4"/><text fill="#222"/>`, theme.DarkGround)
 	if !strings.Contains(out, "#F68E1B") || !strings.Contains(out, "#A3A5A4") {
 		t.Errorf("colours that read on dark were changed: %s", out)
 	}

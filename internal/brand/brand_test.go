@@ -27,7 +27,7 @@ fonts:
   display: {family: Other, path: [fonts/otf]}
   office: {body: Inter, display: Montserrat, mono: Roboto Mono}
 page: {papersize: a4, margin: 25mm}
-slides: {logo_width_cover: 34mm}
+slides: {logo_width_cover: 34mm, background: "222629", foreground: "F2EDF5"}
 diagrams: {d2_scale: 0.5}
 `
 	if err := os.WriteFile(filepath.Join(bdir, "brand.yaml"), []byte(yaml), 0o644); err != nil {
@@ -36,6 +36,9 @@ diagrams: {d2_scale: 0.5}
 	b, err := Load(dir, "acme")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if b.Ground != "#222629" {
+		t.Errorf("ground %q: slides.background is the brand's dark", b.Ground)
 	}
 	if b.Primary != "#F68E1B" || b.Text != "#5D6266" {
 		t.Errorf("colours %s %s", b.Primary, b.Text)
