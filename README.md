@@ -33,7 +33,8 @@ mdlive is built for AI agents first: `SKILL.md` is embedded in the binary and
 - **Dark first.** Every page opens dark and has a switch to light; the reader's
   browser remembers the choice. The dark colours are derived from the brand's,
   which were chosen for white: each keeps its hue and moves in lightness until
-  it reads (WCAG 4.5:1 for words, 3:1 for graphics).
+  it reads (WCAG 4.5:1 for words, 3:1 for graphics). The ground is the
+  brand's own dark, `slides.background`, when the bundle has one.
 - **The brand of an mdbrand bundle.** Colours, logo and `fonts.office`, the
   bundle's faces a reader can have. Keys only mdbrand reads are ignored, and
   mdlive adds none, so one bundle serves both tools. The faces are fetched once

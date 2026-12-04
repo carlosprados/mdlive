@@ -416,9 +416,7 @@ func set(tr map[string]any, k string, v any) {
 // template fills only what the figure's own layout leaves unset; a figure
 // with a template of its own keeps it.
 func PlotlyTheme(b brand.Brand, lang string) (string, error) {
-	light, dark, err := theme.Derive(theme.Brand{
-		Primary: b.Primary, Text: b.Text, Rule: b.Rule, Link: b.Link, Accent: b.Accent,
-	})
+	light, dark, err := theme.Derive(b.Colours())
 	if err != nil {
 		return "", err
 	}

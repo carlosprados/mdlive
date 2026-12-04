@@ -57,10 +57,7 @@ type Options struct {
 // Render writes the project into o.Work and renders it. It returns the path
 // of the page.
 func Render(o Options) (string, error) {
-	light, dark, err := theme.Derive(theme.Brand{
-		Primary: o.Brand.Primary, Text: o.Brand.Text, Rule: o.Brand.Rule,
-		Link: o.Brand.Link, Accent: o.Brand.Accent,
-	})
+	light, dark, err := theme.Derive(o.Brand.Colours())
 	if err != nil {
 		return "", err
 	}
@@ -76,7 +73,12 @@ func Render(o Options) (string, error) {
 			return "", err
 		}
 	}
-	logoTag, err := logoHTML(o.Brand.Logo)
+	// slides.logo is drawn for the brand's own dark: only on that ground.
+	darkLogo := ""
+	if o.Brand.Ground != "" && dark.Background == o.Brand.Ground {
+		darkLogo = o.Brand.DarkLogo
+	}
+	logoTag, err := logoHTML(o.Brand.Logo, darkLogo, dark.Background)
 	if err != nil {
 		return "", err
 	}
@@ -217,7 +219,8 @@ func brandFile(b brand.Brand, p theme.Palette, logo string) map[string]any {
 	}
 	codeBg := "#F1F3F4"
 	if p.Background != theme.LightGround {
-		codeBg = "#252A2F"
+		// A step off the ground, whichever ground the brand's is.
+		codeBg = theme.Mix(p.Background, "#FFFFFF", 0.935)
 	}
 	out := map[string]any{
 		"meta": map[string]any{"name": first(b.DisplayName, b.Name)},

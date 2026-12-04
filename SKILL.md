@@ -68,6 +68,10 @@ Texto, listas, tablas Markdown, imágenes relativas al fichero, código.
 - The brand: `--brand` > front matter > `~/.config/mdlive/config.yaml`
   (`brand:`), else mdbrand's configuration. Bundles are mdbrand's own, found in
   `--brands-dir`, `MDLIVE_BRANDS_DIR`, mdlive's or mdbrand's `brands_dir`.
+- The dark ground is the brand's `slides.background` when it is dark
+  (12:1 or more from white), with `slides.logo` as the logo there; else
+  #15181B. Every colour is derived against it and the check measures both
+  themes, so a brand's dark needs no other setting.
 - A page published on a site says what it is to search engines and link
   previews (LinkedIn, Slack, X) from top-level keys, which mdbrand reads as
   pandoc metadata and ignores:
