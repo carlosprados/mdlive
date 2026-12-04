@@ -85,7 +85,9 @@ Texto, listas, tablas Markdown, imágenes relativas al fichero, código.
   favicon: /favicon.svg         # the site's; a file beside the source goes inside
   ```
 
-  `title` is og:title; an `image` makes the preview a large card. A path
+  `title` is og:title; an `image` makes the preview a large card;
+  og:site_name is the host of `canonical-url` (example.org) and og:locale
+  is `lang` (es-ES → es_ES). A path
   in `image` with no `canonical-url`, or a `canonical-url` that is not a
   whole address, stops the build: a preview needs the whole address.
   Every page says `<meta name="generator" content="mdlive vX.Y.Z">`.
