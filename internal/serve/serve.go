@@ -31,6 +31,9 @@ const ReloadScript = `<script>
 (() => {
   // Opened from disk (the browser check opens it so), there is no server.
   if (!location.protocol.startsWith("http")) return;
+  // A page served by mdlive leads its followers; the same page on a static
+  // host must not post its every slide to a server that is not there.
+  window.__mdliveServed = true;
   const es = new EventSource("/_mdlive/events");
   es.addEventListener("reload", () => location.reload());
   // --share: where the speaker is, for a page opened with ?follow.
