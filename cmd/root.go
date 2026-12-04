@@ -13,6 +13,7 @@ import (
 
 	"github.com/carlosprados/mdlive/internal/brand"
 	"github.com/carlosprados/mdlive/internal/doc"
+	"github.com/carlosprados/mdlive/internal/forbid"
 )
 
 // Version is stamped at build time; an unstamped build is "dev".
@@ -58,7 +59,7 @@ fonts.office, and ignores the keys only mdbrand uses.`,
 	}
 	c.PersistentFlags().StringVar(&g.brandsDir, "brands-dir", "", "directory holding brand bundles (env MDLIVE_BRANDS_DIR; default: mdlive's, else mdbrand's configuration)")
 	c.PersistentFlags().StringVar(&g.brand, "brand", "", "brand bundle, or none; overrides the front matter")
-	c.AddCommand(buildCmd(), serveCmd(), exampleCmd(), doctorCmd(), skillCmd())
+	c.AddCommand(buildCmd(), serveCmd(), siteCmd(), exampleCmd(), doctorCmd(), skillCmd())
 	return c
 }
 
@@ -67,6 +68,10 @@ type config struct {
 	BrandsDir string `yaml:"brands_dir"`
 	Brand     string `yaml:"brand"`
 	Browser   string `yaml:"browser"`
+	// Forbid holds on every page; ForbidBrand on the pages of one brand
+	// (a product not to be named in a client's document, say).
+	Forbid      any            `yaml:"forbid"`
+	ForbidBrand map[string]any `yaml:"forbid_brand"`
 }
 
 func readConfig(path string) config {
@@ -75,6 +80,40 @@ func readConfig(path string) config {
 		_ = yaml.Unmarshal(raw, &c)
 	}
 	return c
+}
+
+// guardRules is what this page must not name: the configuration's list for
+// every page, its list for the page's brand, and the source's own. The
+// configuration is read strictly here: a guard dropped in silence because
+// the file does not parse lets through exactly what it was written to stop.
+func guardRules(d *doc.Doc, b brand.Brand) ([]forbid.Rule, error) {
+	var c config
+	if h := configHome(); h != "" {
+		p := filepath.Join(h, "mdlive", "config.yaml")
+		raw, err := os.ReadFile(p)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+		if err := yaml.Unmarshal(raw, &c); err != nil {
+			return nil, fmt.Errorf("%s: %w", p, err)
+		}
+	}
+	var rules []forbid.Rule
+	for _, src := range []struct {
+		v      any
+		origin string
+	}{
+		{c.Forbid, "forbid in mdlive's config.yaml"},
+		{c.ForbidBrand[b.Name], "forbid_brand." + b.Name + " in mdlive's config.yaml"},
+		{d.Forbid, "mdlive.forbid in the front matter"},
+	} {
+		r, err := forbid.Compile(src.v, src.origin)
+		if err != nil {
+			return nil, err
+		}
+		rules = append(rules, r...)
+	}
+	return rules, nil
 }
 
 func configHome() string {

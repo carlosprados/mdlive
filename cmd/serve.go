@@ -56,11 +56,15 @@ files beside the source.`,
 				if err != nil {
 					return "", []string{filepath.Dir(abs(src))}, err
 				}
+				rules, err := guardRules(d, b)
+				if err != nil {
+					return "", []string{filepath.Dir(abs(src))}, err
+				}
 				work, err := os.MkdirTemp("", "mdlive-serve-")
 				if err != nil {
 					return "", nil, err
 				}
-				page, refs, err := render(d, b, quarto.Serve, work, serve.ReloadScript, func(w string) { logf("warning: %s", w) })
+				page, refs, err := render(d, b, quarto.Serve, work, serve.ReloadScript, renderOpt{Rules: rules}, func(w string) { logf("warning: %s", w) })
 				watch := append([]string{filepath.Dir(abs(src))}, refs...)
 				if b.Dir != "" {
 					watch = append(watch, b.Dir)

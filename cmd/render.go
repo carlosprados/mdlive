@@ -3,10 +3,14 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"mime"
 	"net"
 	"net/http"
+	"os"
+	"path"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/carlosprados/mdlive/internal/assets"
 	"github.com/carlosprados/mdlive/internal/blocks"
@@ -15,13 +19,29 @@ import (
 	"github.com/carlosprados/mdlive/internal/check"
 	"github.com/carlosprados/mdlive/internal/data"
 	"github.com/carlosprados/mdlive/internal/doc"
+	"github.com/carlosprados/mdlive/internal/forbid"
 	"github.com/carlosprados/mdlive/internal/quarto"
 	"github.com/carlosprados/mdlive/internal/serve"
+	"github.com/carlosprados/mdlive/internal/site"
 )
 
 // render expands the blocks and renders the page. It returns the page and the
 // directories of every file the blocks read, which serve watches.
-func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string, warn func(string)) (string, []string, error) {
+// renderOpt is what a build adds to a render: the words the page must not
+// name, and, for a site, where its libraries go.
+type renderOpt struct {
+	Rules []forbid.Rule
+	Site  *siteOut
+}
+
+// siteOut is a page built for a site: its shared files are referenced at
+// Base and handed back in Files, written only once the page passed.
+type siteOut struct {
+	Base  string
+	Files map[string][]byte
+}
+
+func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string, opt renderOpt, warn func(string)) (string, []string, error) {
 	lang, _ := d.Meta["lang"].(string)
 	page, store, err := fillData(d, lang)
 	var dirs []string
@@ -43,6 +63,13 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 	}
 	for _, p := range r.Refs {
 		dirs = append(dirs, filepath.Dir(p))
+	}
+	read := r.Refs
+	if store != nil {
+		read = append(store.Refs(), read...)
+	}
+	if err := guardSources(d, opt.Rules, read); err != nil {
+		return "", dirs, err
 	}
 	page.Body = r.Body
 	o := quarto.Options{Doc: page, Brand: b, Mode: mode, Work: work, AfterBody: afterBody,
@@ -76,7 +103,30 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 	// page is not self-contained and its module scripts do not load from
 	// disk, so it is checked over HTTP, as serve shows it.
 	pageURL := "file://" + abs(p)
-	if mode == quarto.Serve {
+	if opt.Site != nil {
+		// Split before the check: the page is checked as the site serves
+		// it, its libraries fetched from Base.
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return "", dirs, err
+		}
+		cut, files, err := site.Split(raw, opt.Site.Base)
+		if err != nil {
+			return "", dirs, err
+		}
+		if err := os.WriteFile(p, cut, 0o644); err != nil {
+			return "", dirs, err
+		}
+		opt.Site.Files = files
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			return "", dirs, err
+		}
+		srv := &http.Server{Handler: siteHandler(cut, opt.Site)}
+		go srv.Serve(ln)
+		defer srv.Close()
+		pageURL = "http://" + ln.Addr().String() + "/"
+	} else if mode == quarto.Serve {
 		ln, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			return "", dirs, err
@@ -86,7 +136,13 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 		defer srv.Close()
 		pageURL = "http://" + ln.Addr().String() + "/"
 	}
-	problems, warnings, err := check.Run(br, pageURL)
+	problems, warnings, err := check.Run(br, pageURL, func(text string) []string {
+		var out []string
+		for _, h := range forbid.Text(opt.Rules, text, "the page") {
+			out = append(out, h.String()+". Fix: the source writes it another way (an entity, a link), or it comes from the brand, a diagram or an include: take it out there")
+		}
+		return out
+	})
 	if err != nil {
 		return "", dirs, err
 	}
@@ -102,6 +158,64 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 		return "", dirs, errors.New(s.String())
 	}
 	return p, dirs, nil
+}
+
+// guardSources stops a source, or a file it reads, that names what the
+// page must not: before Quarto runs, and with the line to fix.
+func guardSources(d *doc.Doc, rules []forbid.Rule, files []string) error {
+	if len(rules) == 0 {
+		return nil
+	}
+	hits := forbid.Lines(rules, string(d.Body), d.Path, d.BodyLine)
+	hits = append(hits, forbid.Meta(rules, d.Meta, d.Path)...)
+	seen := map[string]bool{}
+	for _, f := range files {
+		if seen[f] {
+			continue
+		}
+		seen[f] = true
+		raw, err := os.ReadFile(f)
+		if err != nil || !utf8.Valid(raw) {
+			continue // a picture, or a file a block reported missing already
+		}
+		hits = append(hits, forbid.Lines(rules, string(raw), f, 1)...)
+	}
+	if len(hits) == 0 {
+		return nil
+	}
+	var s strings.Builder
+	fmt.Fprintf(&s, "the page would name what it must not; %d place(s):", len(hits))
+	for i, h := range hits {
+		fmt.Fprintf(&s, "\n  %d. %s", i+1, h)
+	}
+	s.WriteString("\nFix: take each out of the source or its data (a lab's data reproduced for a demo is renamed, not shown)")
+	return errors.New(s.String())
+}
+
+// siteHandler serves a split page as its site will: the page at /, its
+// files under Base.
+func siteHandler(page []byte, s *siteOut) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/favicon.ico" { // asked by the browser, the site's to serve
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if r.URL.Path == "/" {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Write(page)
+			return
+		}
+		name, ok := strings.CutPrefix(r.URL.Path, s.Base)
+		raw, found := s.Files[name]
+		if !ok || !found {
+			http.NotFound(w, r)
+			return
+		}
+		if t := mime.TypeByExtension(path.Ext(name)); t != "" {
+			w.Header().Set("Content-Type", t)
+		}
+		w.Write(raw)
+	})
 }
 
 // fillData builds the ```table blocks and prints the {{data…}} values, in the

@@ -99,6 +99,47 @@ Texto, listas, tablas Markdown, imágenes relativas al fichero, código.
   Content-Security-Policy must allow `script-src 'unsafe-inline'
   'unsafe-eval' data:`, `style-src 'unsafe-inline' data:` and
   `font-src data:` on the page's path.
+- For a site with several pages, `--site` splits the libraries out, shared
+  by every page and cached by the browser for good (a page drops from 3 MB
+  to ~40 KB). The page must be under the directory; `--base` is where the
+  site serves `<dir>/_mdlive/`. The page is checked as the site serves it:
+
+  ```sh
+  mdlive build live/flota/index.md --site static/live \
+    -o static/live/flota/index.html --base /live/_mdlive/
+  mdlive site refs static/live/flota/index.html   # its files, for a pre-commit
+  mdlive site gc static/live                      # files no page uses; --apply removes
+  ```
+
+  Shared files are named by their content: rebuilding writes the same bytes,
+  and pages from different mdlive versions share a directory safely. Serve
+  `_mdlive/*` with `Cache-Control: public, max-age=31536000, immutable`.
+  Its CSP: `script-src 'self' 'unsafe-inline' 'unsafe-eval'`, `style-src
+  'self' 'unsafe-inline'` (libraries set styles at run time), `font-src
+  'self' data:` (Quarto's heading-anchor icon), `img-src 'self' data:`
+  (logos, pictures and favicons beside the source stay inside the page).
+- What a page must not name — a client, a lab's real data, internal keys,
+  a product not to be named outside — stops the build. Lists in
+  `~/.config/mdlive/config.yaml`, for every page and per brand, and in the
+  source:
+
+  ```yaml
+  # ~/.config/mdlive/config.yaml
+  forbid:                       # every page
+    - pattern: '\bPROJ-\d+\b'    # a Go regular expression, as written
+  forbid_brand:
+    amplia: [Acme, Internal Tool]   # pages built with --brand amplia
+  ```
+
+  ```yaml
+  mdlive: {forbid: [Acme]}      # in the source's front matter
+  ```
+
+  A plain entry is a word or phrase, whole and in any case. The source,
+  its front matter, every data file it reads and every word of the built
+  page (hidden ones too, and titles, alt texts, meta) are searched; each
+  hit names its file and line. A config.yaml that does not parse stops
+  every build, rather than leaving the guard off.
 
 ## Running serve from an agent
 
@@ -126,6 +167,7 @@ and **stops** on:
 | a request off the page (`https://…`) | download the file beside the source and link it |
 | an error or exception in the browser console | the chart spec it names, or raw `<script>`: take it out |
 | a face that failed to load | `mdlive doctor`, or clear `~/.cache/mdlive/fonts` |
+| a forbidden word in the page that the source does not spell out | an entity or link in the source, the brand, a diagram or an include |
 
 Each finding names the theme, the heading it is under and a sample of the
 text. Never work round one by changing the check: fix the page. Without Chrome
