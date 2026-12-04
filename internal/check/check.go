@@ -47,8 +47,10 @@ type overflowFinding struct {
 }
 
 // Run checks the page at pageURL and returns every problem found, each a
-// sentence naming where it is and the fix; none is a clean page.
-func Run(br *browser.Browser, pageURL string) (problems, warnings []string, err error) {
+// sentence naming where it is and the fix; none is a clean page. guard, when
+// given, judges the page's text: all of it, hidden included, since whoever
+// receives the file has all of it.
+func Run(br *browser.Browser, pageURL string, guard func(text string) []string) (problems, warnings []string, err error) {
 	page, events, err := br.Visit(pageURL, Widths[len(Widths)-1], height)
 	if err != nil {
 		return nil, nil, fmt.Errorf("browser check: %w", err)
@@ -150,6 +152,14 @@ func Run(br *browser.Browser, pageURL string) (problems, warnings []string, err 
 		}
 	}
 
+	if guard != nil {
+		var text string
+		if err := page.Eval(pageText, &text, 10*time.Second); err != nil {
+			return nil, nil, err
+		}
+		problems = append(problems, guard(text)...)
+	}
+
 	slides, small, err := checkSlides(page)
 	if err != nil {
 		return nil, nil, err
@@ -218,6 +228,22 @@ func Run(br *browser.Browser, pageURL string) (problems, warnings []string, err 
 	}
 	return problems, small, nil
 }
+
+// pageText is every word of the page a reader can reach: its text nodes
+// outside scripts and styles, hidden ones too (a tab, a collapsed block),
+// the title, the head's meta and the attributes a browser shows or reads
+// aloud. One line each, so a match never spans two.
+const pageText = `(() => {
+  const out = [document.title];
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode()); ) {
+    if (!n.parentElement.closest("script, style")) out.push(n.nodeValue);
+  }
+  for (const e of document.querySelectorAll("meta[content]")) out.push(e.content);
+  for (const e of document.querySelectorAll("[title], [aria-label], [alt], [placeholder]"))
+    for (const a of ["title", "aria-label", "alt", "placeholder"]) if (e.hasAttribute(a)) out.push(e.getAttribute(a));
+  return out.join("\n");
+})()`
 
 // checkSlides holds a talk (style: slides) to the screen: every slide, each
 // step shown, must fit 1280 × 720, the size the slides are laid out at and

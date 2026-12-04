@@ -249,7 +249,12 @@ testdata/               fixtures that must come out clean; traps/ that must fail
 7. **Agents and release.** SKILL.md, examples, README, CI, GoReleaser.
 8. **Publishing.** A `--site` output for enredando.me's Hugo, with the
    libraries shared between pages instead of inlined in each; agreed with
-   that site's maintainer.
+   that site's maintainer. **done** The self-contained page is split after
+   it is rendered (large inline scripts and styles, `data:` scripts,
+   stylesheets and faces), not rendered differently: one render, and
+   the check sees the split page, served as the site will serve it.
+   Names are the content's hash, so rebuilds are byte-identical and
+   versions coexist; `site refs` and `site gc` keep the directory.
 
 ## Presenting
 

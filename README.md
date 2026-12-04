@@ -4,20 +4,22 @@ Markdown to a branded, interactive HTML page. The sibling of
 [mdbrand](https://github.com/carlosprados/mdbrand): mdbrand makes the PDF,
 mdlive makes the page.
 
-**Status: milestones 1–7 of 8.** It builds and serves Markdown
+**Status: milestones 1–8 of 8.** It builds and serves Markdown
 with a brand, dark by default with a switch to light: interactive Vega-Lite
 charts, D2 and Mermaid diagrams, sortable and searchable tables, KPI cards, 3D plots and
 `{{data…}}` values from data files, and every page checked in headless
 Chrome before it is written. A chart's sliders and menus come from Vega-Lite;
 Observable JS is refused, since its library loads from a CDN. Released as
-binaries for Linux and macOS; the site output, with libraries shared between
-pages, comes next; see [DESIGN.md](DESIGN.md).
+binaries for Linux and macOS, and builds pages for a site with their
+libraries shared; see [DESIGN.md](DESIGN.md).
 
 ```sh
 mdlive build report.md                    # report.html: one file, works offline
 mdlive serve report.md                    # served here, rebuilt on every save
 mdlive serve report.md --browser vivaldi  # chrome, chromium, vivaldi, firefox, brave, edge
 mdlive serve charla.md --share            # the room follows the slides at the ?follow address
+mdlive build x.md --site static/live -o static/live/x/index.html --base /live/_mdlive/
+mdlive site gc static/live                # shared files no page uses
 mdlive example informe                    # a worked page and its data/, to start from
 mdlive example charla                     # a talk: P presents the page as slides
 mdlive doctor                             # what it needs, and how to install it
@@ -49,7 +51,12 @@ mdlive is built for AI agents first: `SKILL.md` is embedded in the binary and
   and `favicon` in the front matter give the page its link preview (Open
   Graph, Twitter card) and its icon; the page names the mdlive that wrote
   it. Published on a static host it is still one file and posts nothing
-  back. The Content-Security-Policy it needs is in SKILL.md.
+  back. The Content-Security-Policy it needs is in SKILL.md. With `--site`,
+  several pages share their libraries: each drops from 3 MB to ~40 KB, and
+  the shared files are named by their content, so a rebuild changes nothing.
+- **What must not go out, stops.** A client's name, a lab's real data, an
+  internal key: lists in the configuration, per brand, and in the source.
+  The source, its data and every word of the built page are searched.
 
 The brand comes from `--brand`, else the front matter (`mdlive: {brand: x}`,
 or `mdbrand: {brand: x}` so one source builds both), else the configuration.

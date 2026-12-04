@@ -29,6 +29,11 @@ type Doc struct {
 	// speaker's window paces the slides against it. 0 is none. Only under
 	// mdlive: mdbrand does not know the key.
 	Duration float64
+	// Forbid is mdlive.forbid as written: what this page must not name
+	// (see internal/forbid). Only under mdlive, for the same reason.
+	Forbid any
+	// BodyLine is the number of the body's first line in the file.
+	BodyLine int
 }
 
 // Read loads path.
@@ -40,6 +45,7 @@ func Read(path string) (*Doc, error) {
 	d := &Doc{Path: path, Meta: map[string]any{}}
 	front, body, ok := split(raw)
 	d.Body = body
+	d.BodyLine = 1 + bytes.Count(raw[:len(raw)-len(body)], []byte("\n"))
 	if !ok {
 		return d, nil
 	}
@@ -63,6 +69,9 @@ func Read(path string) (*Doc, error) {
 					return nil, fmt.Errorf("%s: mdlive.duration: %w", path, err)
 				}
 				d.Duration = min
+			}
+			if v, ok := m["forbid"]; ok && key == "mdlive" {
+				d.Forbid = v
 			}
 			if v, ok := m["data"]; ok {
 				roots, err := dataRoots(v)
