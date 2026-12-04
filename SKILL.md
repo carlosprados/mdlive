@@ -236,6 +236,10 @@ caption: Pasarelas por nodos
   `24.0` is `24,0` in Spanish, in prose and in tables. Thousands marks only
   where asked, `decimals:` on a column (`3.125`), so a year or a postcode
   reads as written. Quote a value that only looks like a number (`"1.10"`).
+  `1.065` (a thousands dot, as INE writes) is left as written. A CSV column
+  with `1.333.535` or `1,90` in it reads its dots as thousands, so its total
+  is right; a `1.065` in a column that does not say stops a total,
+  `decimals:` or a sort — write `1065` or `1,065`.
 - A chart reads the same rows with `"data": {"name": "flota"}`.
 
 ## Key figures: kpi
