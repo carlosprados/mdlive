@@ -252,7 +252,8 @@ code whose lines light up group by group, one click each (reveal's syntax)
 - **In a talk (`style: slides`), a slide that does not fit 1280 × 720 even at
   18 px, with every step shown, stops the build**, by number, title and
   pixels; one that fits only shrunk warns with its size. Fix either by
-  splitting it with another `##` or cutting it. A page that is not a talk
+  splitting it with another `##` or cutting it. A page that is not a talk warns
+  once, listing its slides that would take more than 3 screens presented. A page that is not a talk
   may be presented too; nothing is held to the screen there.
 - **S, the speaker's notes:** a second window, for the laptop while the
   page goes to the projector. It shows the slide's `::: notes` (or says it has
