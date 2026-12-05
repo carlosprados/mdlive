@@ -196,7 +196,11 @@ Every page can be shown as slides: **P** or the *Presentar* button (bottom
 right) presents in the window, **F** fills the screen and back, the arrows,
 space, PageDown or a clicker step, **T** switches the theme, **S** opens the
 speaker's notes, **Esc** returns to the page. On a slide: **B** or **.**
-blacks the screen and **W** or **,** whitens it (any key brings it back),
+pauses on a slow animated scene in the brand's colours, the time and day
+at the centre in the page's language and the logo in the corner (a
+different scene each time, fading to another every few minutes; still for
+a viewer who asks for reduced motion), and **W** or
+**,** blacks the screen (any key brings the slide back),
 a number then **Enter** goes to that slide, **L** turns the pointer into a
 laser dot with a fading trail, **D** draws on the slide (mouse, pen or
 finger; **C** wipes it), **O** shows every slide to jump to one, **?**
