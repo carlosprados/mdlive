@@ -153,6 +153,12 @@ mdlive serve report.md --no-open        # prints the http://127.0.0.1:PORT/ URL
 It listens on localhost only. `--listen 0.0.0.0:PORT` exposes it to the
 network: only when the user asks for that.
 
+Each file has its own port, the same on every run, so the user's tab and
+bookmarks keep working and a tab left open reloads itself when the server
+comes back. A `serve` of a file that is already served prints
+`… already served by another mdlive serve; opened it` and exits 0: do not
+start a second one, use that URL.
+
 ## The browser check
 
 Every build and every `serve` rebuild opens the finished page in headless

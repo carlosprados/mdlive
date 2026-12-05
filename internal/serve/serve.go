@@ -36,6 +36,11 @@ const ReloadScript = `<script>
   window.__mdliveServed = true;
   const es = new EventSource("/_mdlive/events");
   es.addEventListener("reload", () => location.reload());
+  // The server restarted (same port, see Ports): the page it serves now
+  // may differ from this one, so a tab left open takes it on reconnecting.
+  let lost = false;
+  es.addEventListener("error", () => { lost = true; });
+  es.addEventListener("open", () => { if (lost) location.reload(); });
   // --share: where the speaker is, for a page opened with ?follow.
   es.addEventListener("follow", (e) => dispatchEvent(new CustomEvent("mdlive-follow", { detail: JSON.parse(e.data) })));
   es.addEventListener("builderror", (e) => {
@@ -61,11 +66,16 @@ const EventsPath = "/_mdlive/events"
 // pages that follow it (serve --share).
 const FollowPath = "/_mdlive/follow"
 
+// SourcePath answers, to this machine only, what a server serves: a second
+// serve of the same file finds the first on its port and opens it.
+const SourcePath = "/_mdlive/source"
+
 // Server holds the current page and the browsers listening for changes.
 type Server struct {
 	build  Build
 	source string // the source's directory: pictures the page links
 	logf   func(string, ...any)
+	key    string // what it serves, as SourcePath answers (see Owns)
 
 	mu      sync.Mutex
 	page    string // path of the last good page
@@ -76,6 +86,10 @@ type Server struct {
 	share  bool
 	follow string
 }
+
+// Owns names what the server serves, for SourcePath: the source's absolute
+// path.
+func (s *Server) Owns(key string) { s.key = key }
 
 // Share opens the page to the network: other machines may follow the
 // slides, and see only the page and its media (see ServeHTTP).
@@ -123,6 +137,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == FollowPath {
 		s.lead(w, r)
+		return
+	}
+	if r.URL.Path == SourcePath {
+		if !local(r) || s.key == "" {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprint(w, s.key)
 		return
 	}
 	// From another machine, only the page and what it shows: the source's
