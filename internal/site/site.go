@@ -27,7 +27,7 @@ const Dir = "_mdlive"
 const minInline = 4096
 
 var (
-	tagRe = regexp.MustCompile(`(?is)<!--.*?-->|<script\b([^>]*)>(.*?)</script\s*>|<style\b([^>]*)>(.*?)</style\s*>|<link\b([^>]*)>`)
+	tagRe = regexp.MustCompile(`(?is)<!--.*?-->|<script\b([^>]*)>(.*?)</script\s*>|<style\b([^>]*)>(.*?)</style\s*>|<link\b([^>]*)>|<svg\b[^>]*>|</svg\s*>`)
 	// attrRe reads one attribute; pandoc quotes every value.
 	attrRe   = regexp.MustCompile(`(?is)([a-z][a-z0-9:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?`)
 	fontRe   = regexp.MustCompile(`(?i)url\(\s*(["']?)(data:(?:font/[a-z0-9.+-]+|application/(?:font-woff2?|x-font-[a-z]+|font-sfnt|vnd\.ms-fontobject))[^"')]*)(["']?)\s*\)`)
@@ -45,8 +45,19 @@ func Split(page []byte, base string) ([]byte, map[string][]byte, error) {
 		return name
 	}
 	var failed error
+	// A <style> inside an inline <svg> stays: a <link> there is an SVG
+	// element, never loaded as a stylesheet, and the diagram goes blank.
+	inSVG := 0
 	out := tagRe.ReplaceAllFunc(page, func(tag []byte) []byte {
 		if failed != nil || bytes.HasPrefix(tag, []byte("<!--")) {
+			return tag
+		}
+		switch low := bytes.ToLower(tag); {
+		case bytes.HasPrefix(low, []byte("<svg")):
+			inSVG++
+			return tag
+		case bytes.HasPrefix(low, []byte("</svg")):
+			inSVG = max(inSVG-1, 0)
 			return tag
 		}
 		m := tagRe.FindSubmatch(tag)
@@ -72,7 +83,7 @@ func Split(page []byte, base string) ([]byte, map[string][]byte, error) {
 			return []byte("<script" + attrs.String() + "></script>")
 		case bytes.HasPrefix(bytes.ToLower(tag), []byte("<style")):
 			attrs, body := attributes(string(m[3])), m[4]
-			if len(bytes.TrimSpace(body)) < minInline {
+			if inSVG > 0 || len(bytes.TrimSpace(body)) < minInline {
 				return tag
 			}
 			css := fonts(body, put)
