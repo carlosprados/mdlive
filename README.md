@@ -15,6 +15,7 @@ libraries shared; see [DESIGN.md](DESIGN.md).
 
 ```sh
 mdlive build report.md                    # report.html: one file, works offline
+mdlive build charla.md --slides-pdf       # also charla.pdf: the page presented, a page per screen
 mdlive serve report.md                    # served here, rebuilt on every save
 mdlive serve report.md --browser vivaldi  # chrome, chromium, vivaldi, firefox, brave, edge
 mdlive serve charla.md --share            # the room follows the slides at the ?follow address

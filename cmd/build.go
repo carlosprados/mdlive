@@ -8,12 +8,14 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/carlosprados/mdlive/internal/pdf"
 	"github.com/carlosprados/mdlive/internal/quarto"
 	"github.com/carlosprados/mdlive/internal/site"
 )
 
 func buildCmd() *cobra.Command {
 	var out, work, siteDir, base string
+	var slidesPDF bool
 	c := &cobra.Command{
 		Use:   "build doc.md",
 		Short: "Write one self-contained page, to send",
@@ -24,6 +26,7 @@ with a switch to light that the reader's browser remembers.
   mdlive build report.md
   mdlive build report.md -o ~/Desktop/report.html
   mdlive build report.md --brand none
+  mdlive build charla.md --slides-pdf   # also charla.pdf: a page per screen
 
 For a site, --site writes the page with its libraries split out into
 <dir>/_mdlive/, named by their content, so every page of the site shares
@@ -32,6 +35,11 @@ that directory. The page must be under <dir>, and is checked as served.
 
   mdlive build live/x/index.md --site static/live \
     -o static/live/x/index.html --base /live/_mdlive/
+
+--slides-pdf also writes the page presented (P) as a PDF beside it: each
+slide with every step shown, a page per screen as the clicker pages it, in
+the dark theme, as pictures at twice 1280 × 720. For a talk to send that
+reads offline as slides; mdbrand makes the vector deck from the same source.
 
 --work keeps what Quarto read and wrote, for when a page misbehaves.`,
 		Args: cobra.ExactArgs(1),
@@ -49,6 +57,10 @@ that directory. The page must be under <dir>, and is checked as served.
 				return err
 			}
 			opt := renderOpt{Rules: rules}
+			var shots [][]byte
+			if slidesPDF {
+				opt.Slides = &shots
+			}
 			if siteDir != "" {
 				if out == "" {
 					out = filepath.Join(siteDir, strings.TrimSuffix(filepath.Base(d.Path), filepath.Ext(d.Path))+".html")
@@ -100,16 +112,17 @@ that directory. The page must be under <dir>, and is checked as served.
 				}
 				fmt.Fprintf(cmd.OutOrStdout(), "%s  (%.0f KB, brand %s; %d shared file(s) in %s, %d new)\n",
 					out, float64(len(raw))/1e3, b.Name, len(opt.Site.Files), filepath.Join(siteDir, site.Dir), n)
-				return nil
+				return writeSlides(cmd, out, shots)
 			}
 			if err := os.WriteFile(out, raw, 0o644); err != nil {
 				return err
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%s  (%.1f MB, brand %s)\n", out, float64(len(raw))/1e6, b.Name)
-			return nil
+			return writeSlides(cmd, out, shots)
 		},
 	}
 	c.Flags().StringVarP(&out, "out", "o", "", "output file (default: beside the source, .html)")
+	c.Flags().BoolVar(&slidesPDF, "slides-pdf", false, "also write the page presented as a PDF beside it, a page per screen")
 	c.Flags().StringVar(&work, "work", "", "keep the Quarto project here, for debugging")
 	c.Flags().StringVar(&siteDir, "site", "", "build for a site: libraries split out into <dir>/_mdlive/, shared between pages")
 	c.Flags().StringVar(&base, "base", "/_mdlive/", "with --site: the path the site serves <dir>/_mdlive/ at")
@@ -152,4 +165,22 @@ func writeShared(dir string, files map[string][]byte) (int, error) {
 		n++
 	}
 	return n, nil
+}
+
+// writeSlides writes the screens of the page presented beside it, as .pdf:
+// 1280 × 720 is 960 × 540 points.
+func writeSlides(cmd *cobra.Command, out string, shots [][]byte) error {
+	if shots == nil {
+		return nil
+	}
+	raw, err := pdf.Images(shots, 960, 540)
+	if err != nil {
+		return err
+	}
+	p := strings.TrimSuffix(out, filepath.Ext(out)) + ".pdf"
+	if err := os.WriteFile(p, raw, 0o644); err != nil {
+		return err
+	}
+	fmt.Fprintf(cmd.OutOrStdout(), "%s  (%d page(s), %.1f MB)\n", p, len(shots), float64(len(raw))/1e6)
+	return nil
 }

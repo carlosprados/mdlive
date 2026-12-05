@@ -32,6 +32,9 @@ import (
 type renderOpt struct {
 	Rules []forbid.Rule
 	Site  *siteOut
+	// Slides, when set, receives every screen of the page presented, once
+	// it passed the check (build --slides-pdf).
+	Slides *[][]byte
 }
 
 // siteOut is a page built for a site: its shared files are referenced at
@@ -96,6 +99,9 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 		return "", dirs, err
 	}
 	if browser.Find() == "" {
+		if opt.Slides != nil {
+			return "", dirs, errors.New("--slides-pdf draws the slides in headless Chrome, which is not installed: https://www.google.com/chrome/ (or chromium)")
+		}
 		warn("the page was not checked in a browser: Chrome or Chromium is not installed (https://www.google.com/chrome/)")
 		return p, dirs, nil
 	}
@@ -156,6 +162,13 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 			fmt.Fprintf(&s, "\n  %d. %s", i+1, pr)
 		}
 		return "", dirs, errors.New(s.String())
+	}
+	if opt.Slides != nil {
+		shots, err := check.Slides(br, pageURL)
+		if err != nil {
+			return "", dirs, err
+		}
+		*opt.Slides = shots
 	}
 	return p, dirs, nil
 }

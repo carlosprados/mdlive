@@ -14,8 +14,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/log"
 	"github.com/chromedp/cdproto/network"
+	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 
@@ -195,4 +197,21 @@ func (b *Browser) Visit(url string, width, height int64) (*Page, func() []Event,
 // Resize sets the tab's viewport.
 func (p *Page) Resize(width, height int64) error {
 	return chromedp.Do(p.ctx, chromedp.EmulateViewport(width, height))
+}
+
+// ResizeScaled sets the viewport at scale device pixels per CSS pixel: a
+// screenshot at 2 stays sharp on a high-density screen or a projector.
+func (p *Page) ResizeScaled(width, height int64, scale float64) error {
+	return chromedp.Do(p.ctx, chromedp.EmulateViewport(width, height, chromedp.EmulateScale(scale)))
+}
+
+// Screenshot is the viewport as JPEG.
+func (p *Page) Screenshot(quality int64) ([]byte, error) {
+	return chromedp.Run(p.ctx, chromedp.Action[[]byte](func(ctx context.Context, t *chromedp.Target) ([]byte, error) {
+		r, err := cdp.Call(ctx, t, page.CaptureScreenshot, page.CaptureScreenshotParams{Format: page.CaptureScreenshotFormatJpeg, Quality: &quality})
+		if err != nil {
+			return nil, err
+		}
+		return r.Data, nil
+	}))
 }

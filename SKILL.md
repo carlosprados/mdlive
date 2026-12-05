@@ -20,6 +20,7 @@ build both: `mdbrand: {brand: x}` in the front matter is read by both tools.
 mdlive build report.md                  # report.html beside it: one file, offline
 mdlive build report.md -o out/page.html
 mdlive build report.md --brand none     # no brand bundle
+mdlive build charla.md --slides-pdf     # also charla.pdf: the slides, a page per screen
 mdlive serve report.md --browser vivaldi  # live: rebuilt and reloaded on save
 mdlive serve charla.md --share            # a talk the room follows on its phones
 mdlive serve informes/                    # every .md under it, from one index
