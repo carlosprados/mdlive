@@ -299,12 +299,20 @@ body #title-block-header.quarto-title-block.default .quarto-title-meta-heading {
 
 // ownRules draws the page's lines in a site theme's rule, in the schemes
 // where it sets one; elsewhere they stay Quarto's, a quieter grey than the
-// brand's rule at full.
+// brand's rule at full. A theme's heading colours the title too: without a
+// theme the title is the brand's mark, but a site sets its titles as it
+// sets its headings.
 func ownRules(b brand.Brand) string {
 	var out string
-	for _, s := range []struct{ body, rule string }{{"body.quarto-light", b.OwnLight.Rule}, {"body.quarto-dark", b.OwnDark.Rule}} {
-		if s.rule != "" {
-			out += fmt.Sprintf("%[1]s hr { border-color: %[2]s; opacity: 1; }\n%[1]s .table > :not(caption) > * > * { border-bottom-color: %[2]s; }\n", s.body, s.rule)
+	for _, s := range []struct {
+		body string
+		own  theme.Own
+	}{{"body.quarto-light", b.OwnLight}, {"body.quarto-dark", b.OwnDark}} {
+		if s.own.Rule != "" {
+			out += fmt.Sprintf("%[1]s hr { border-color: %[2]s; opacity: 1; }\n%[1]s .table > :not(caption) > * > * { border-bottom-color: %[2]s; }\n", s.body, s.own.Rule)
+		}
+		if s.own.Heading != "" {
+			out += fmt.Sprintf("%s #title-block-header .title { color: %s; }\n", s.body, s.own.Heading)
 		}
 	}
 	return out

@@ -170,7 +170,10 @@ Texto, listas, tablas Markdown, imágenes relativas al fichero, código.
   `--mdlive-ground`, `--mdlive-text`, `--mdlive-heading`, `--mdlive-link`,
   `--mdlive-accent`, `--mdlive-code`, `--mdlive-surface`, `--mdlive-muted`,
   `--mdlive-quote`, `--mdlive-rule`, `--mdlive-brand`. The header sits in
-  `.mdlive-site-header`, the footer in `.mdlive-site-footer`.
+  `.mdlive-site-header`, the footer in `.mdlive-site-footer`; both are
+  already in the text column, so a theme adds no side padding of its own.
+  A theme's `heading` colours the page's title too (without one, the title
+  takes the brand's primary).
 
   ```html
   <!-- header.html -->
