@@ -289,6 +289,9 @@ main h2, #title-block-header { border-bottom-color: var(--mdlive-brand-rule); }
    contents' colour over a switch of theme, so it lagged a theme behind. */
 #TOC a, nav[role=doc-toc] a, #toc-title { color: var(--mdlive-muted); transition: none; }
 body #title-block-header.quarto-title-block.default .quarto-title-meta-heading { color: var(--mdlive-muted); opacity: 1; }
+/* Quarto greys a quote from its own secondary colour, blind to the brand's
+   ground: on carlos-blog's dark it read at 3.6:1, beside a bar near white. */
+.blockquote, blockquote { color: var(--mdlive-muted); border-left-color: var(--mdlive-brand-rule); }
 .mdlive-table { overflow-x: auto; }
 `, vars(light), vars(dark))
 }
