@@ -25,7 +25,7 @@ const ColumnPx = 800
 const MinLabelPx = 11.0
 
 var (
-	svgSizeRe  = regexp.MustCompile(`<svg class="d2-[0-9]+ d2-svg" width="([0-9.]+)" height="([0-9.]+)"`)
+	svgSizeRe  = regexp.MustCompile(`<svg class="d2-[0-9]+(?:-dark)? d2-svg" width="([0-9.]+)" height="([0-9.]+)"`)
 	fontSizeRe = regexp.MustCompile(`font-size:([0-9.]+)px`)
 	// The author who sets a theme takes the decision back.
 	authorThemeRe = regexp.MustCompile(`theme-overrides|theme-id`)
@@ -52,20 +52,64 @@ func d2Shades(p theme.Palette, link string) map[string]string {
 	}
 }
 
-func d2Vars(shades map[string]string) string {
-	var s strings.Builder
-	s.WriteString("\n# --- added by mdlive: the brand's colours ---\nvars: {\n  d2-config: {\n")
-	// Both blocks the same: the SVG's dark-mode media query must not undo
-	// the theme this render was made for.
-	for _, block := range []string{"theme-overrides", "dark-theme-overrides"} {
-		fmt.Fprintf(&s, "    %s: {\n", block)
-		for _, k := range []string{"N1", "N2", "N3", "N4", "N5", "N6", "N7", "B1", "B2", "B3", "B4", "B5", "B6", "AA2", "AA4", "AA5", "AB4", "AB5"} {
-			fmt.Fprintf(&s, "      %s: \"%s\"\n", k, shades[k])
+// theme0 is d2's theme 0, the one every diagram is drawn in, token by
+// token. The brand's shades go in after the render, rather than through
+// vars.d2-config: in d2 0.7.1 a source with a ** glob does not compile next
+// to any d2-config ("style" needs a value), and every diagram of a site
+// that sizes its labels with **.style.font-size broke.
+var theme0 = [][2]string{
+	{"N1", "#0A0F25"}, {"N2", "#676C7E"}, {"N3", "#9499AB"}, {"N4", "#CFD2DD"}, {"N5", "#DEE1EB"}, {"N6", "#EEF1F8"}, {"N7", "#FFFFFF"},
+	{"B1", "#0D32B2"}, {"B2", "#0D32B2"}, {"B3", "#E3E9FD"}, {"B4", "#E3E9FD"}, {"B5", "#EDF0FD"}, {"B6", "#F7F8FE"},
+	{"AA2", "#4A6FF3"}, {"AA4", "#EDF0FD"}, {"AA5", "#F7F8FE"}, {"AB4", "#EDF0FD"}, {"AB5", "#F7F8FE"},
+}
+
+// mdLine are the Markdown labels' variables d2 draws in B2 where theme 0
+// cannot tell it from B1 by colour.
+var mdLine = map[string]bool{"border-muted": true, "accent-fg": true, "accent-emphasis": true}
+
+var (
+	// One pass, a token's rule or a bare colour: a shade already put in
+	// place is never read again as a colour of theme 0.
+	colourRe    = regexp.MustCompile(`(\.(?:fill|stroke|background-color|color)-([A-Z0-9]+)\{(?:fill|stroke|background-color|color):)(#[0-9A-Fa-f]{6})|(--color-([a-z-]+):)(#[0-9A-Fa-f]{6})|#[0-9A-Fa-f]{6}\b`)
+	styleElemRe = regexp.MustCompile(`(?s)<style[^>]*>.*?</style>`)
+	d2IDRe      = regexp.MustCompile(`<svg[^>]*class="(d2-[0-9]+) d2-svg"`)
+)
+
+// recolour puts shades in place of theme 0 in a d2 SVG. Every shape, label
+// and arrow carries its token's class (fill-B4), and a class rule outranks
+// the colour attribute beside it, so the rules are rewritten by token,
+// exactly. What is left in the stylesheets (Markdown labels' variables) is
+// matched by colour; an author's own fill, inline on its element, is not
+// touched.
+func recolour(svg string, shades map[string]string) string {
+	byHex := map[string]string{}
+	for _, t := range theme0 {
+		if _, seen := byHex[t[1]]; !seen {
+			byHex[t[1]] = shades[t[0]]
 		}
-		s.WriteString("    }\n")
 	}
-	s.WriteString("  }\n}\n")
-	return s.String()
+	return styleElemRe.ReplaceAllStringFunc(svg, func(css string) string {
+		return colourRe.ReplaceAllStringFunc(css, func(x string) string {
+			m := colourRe.FindStringSubmatch(x)
+			if m[1] != "" {
+				if c, ok := shades[m[2]]; ok {
+					return m[1] + c
+				}
+				return x
+			}
+			prefix, hex := "", x
+			if m[4] != "" {
+				if mdLine[m[5]] {
+					return m[4] + shades["B2"]
+				}
+				prefix, hex = m[4], m[6]
+			}
+			if c, ok := byHex[strings.ToUpper(hex)]; ok {
+				return prefix + c
+			}
+			return x
+		})
+	})
 }
 
 // diagram renders src twice and returns the figure.
@@ -82,17 +126,22 @@ func (r *Result) diagram(src []byte, dir string, b block) (string, error) {
 	}
 	var svgs [2]string
 	for i, p := range []theme.Palette{light, dark} {
-		in := string(src)
-		if !authorThemeRe.MatchString(in) {
-			in += d2Vars(d2Shades(p, linkOf(r.Brand, p)))
-		}
-		out, err := run.Pipe(dir, []byte(in), "d2", "--theme", "0", "--dark-theme", "0", "--pad", "20", "-", "-")
+		out, err := run.Pipe(dir, src, "d2", "--theme", "0", "--dark-theme", "0", "--pad", "20", "-", "-")
 		if err != nil {
 			return "", fmt.Errorf("%s: %w", b, err)
 		}
 		svg := string(out)
 		if j := strings.Index(svg, "<svg"); j > 0 {
 			svg = svg[j:] // the XML declaration is not allowed inside HTML
+		}
+		if !authorThemeRe.MatchString(string(src)) {
+			svg = recolour(svg, d2Shades(p, linkOf(r.Brand, p)))
+		}
+		// d2 names an SVG's classes after its source, the same for both
+		// renders, and an inline SVG's stylesheet reaches the whole page:
+		// the dark render's rules would paint the light one.
+		if m := d2IDRe.FindStringSubmatch(svg); m != nil && i == 1 {
+			svg = regexp.MustCompile(`\b`+m[1]+`\b`).ReplaceAllString(svg, m[1]+"-dark")
 		}
 		// The outer svg has a viewBox and no size, so it took the whole
 		// column and blew a small diagram up: give it d2's own size, and
