@@ -20,6 +20,7 @@ mdlive serve report.md                    # served here, rebuilt on every save
 mdlive serve report.md --browser vivaldi  # chrome, chromium, vivaldi, firefox, brave, edge
 mdlive serve charla.md --share            # the room follows the slides at the ?follow address
 mdlive serve informes/                    # every .md under it, one index, one port
+mdlive serve charla.md --present          # app window on its own profile, already presenting
 mdlive build x.md --site static/live -o static/live/x/index.html --base /live/_mdlive/
 mdlive site gc static/live                # shared files no page uses
 mdlive example informe                    # a worked page and its data/, to start from

@@ -19,7 +19,7 @@ import (
 
 func serveCmd() *cobra.Command {
 	var browser, listen string
-	var noOpen, share bool
+	var noOpen, share, present bool
 	c := &cobra.Command{
 		Use:   "serve doc.md | dir",
 		Short: "Show the page on this machine, rebuilt on every save",
@@ -32,6 +32,7 @@ does not build keeps the last good page on screen with the error over it.
   mdlive serve report.md --browser firefox --listen 127.0.0.1:8080
   mdlive serve charla.md --share     # the room follows the slides on its phones
   mdlive serve informes/             # every .md under it, from one index
+  mdlive serve charla.md --present   # a clean window, already presenting
 
 --browser is chrome, chromium, vivaldi, firefox, brave or edge; without it,
 the system's default (or browser: in ~/.config/mdlive/config.yaml). The page
@@ -40,6 +41,11 @@ and is never the default. Ctrl-C stops it.
 
 A folder serves every .md under it from one server: an index at /, each
 page built the first time it is opened and rebuilt on save from then on.
+
+--present opens the talk already presenting, in an app window (no tabs, no
+address bar) on a browser profile of its own, kept in ~/.cache/mdlive: your
+extensions, notifications, bookmarks and translation bar stay off the screen
+the room sees. Chrome, Chromium, Vivaldi, Brave or Edge.
 
 Each file (or folder) has its own port, the same on every run: a tab left open reloads
 itself when the server comes back, and serving a file already served opens
@@ -61,6 +67,9 @@ files beside the source.`,
 			if !cmd.Flags().Changed("listen") && !share {
 				if url := serve.Running(key); url != "" {
 					fmt.Fprintf(cmd.OutOrStdout(), "%s  already served by another mdlive serve; opened it\n", url)
+					if present {
+						return presentWindow(browserName(browser), url)
+					}
 					if !noOpen {
 						return serve.Open(browserName(browser), url)
 					}
@@ -71,8 +80,8 @@ files beside the source.`,
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 			if st, err := os.Stat(src); err == nil && st.IsDir() {
-				if share {
-					return fmt.Errorf("--share serves one talk, not a folder. Fix: mdlive serve charla.md --share")
+				if share || present {
+					return fmt.Errorf("--share and --present take one talk, not a folder. Fix: mdlive serve charla.md --present")
 				}
 				return serveDir(cmd, ctx, key, listen, browser, noOpen, logf)
 			}
@@ -110,7 +119,12 @@ files beside the source.`,
 					fmt.Fprintf(cmd.OutOrStdout(), "http://%s/?follow  the room follows your slides here\n", net.JoinHostPort(ip, port))
 				}
 			}
-			if !noOpen {
+			switch {
+			case present:
+				if err := presentWindow(browserName(browser), url); err != nil {
+					logf("mdlive: %v", err)
+				}
+			case !noOpen:
 				if err := serve.Open(browserName(browser), url); err != nil {
 					logf("mdlive: %v", err)
 				}
@@ -121,6 +135,7 @@ files beside the source.`,
 	c.Flags().StringVar(&browser, "browser", "", "chrome, chromium, vivaldi, firefox, brave or edge (default: the system's)")
 	c.Flags().StringVar(&listen, "listen", "127.0.0.1:0", "address to serve on (default: localhost, on the file's own port); port 0 picks a free one")
 	c.Flags().BoolVar(&noOpen, "no-open", false, "serve without opening a browser")
+	c.Flags().BoolVar(&present, "present", false, "open it presenting, in an app window on a profile of its own: no tabs, extensions or notifications on the screen")
 	c.Flags().BoolVar(&share, "share", false, "serve to the local network: others follow the slides at the ?follow address it prints")
 	return c
 }
@@ -253,4 +268,18 @@ func serveDir(cmd *cobra.Command, ctx context.Context, dir, listen, browser stri
 	}
 	<-ctx.Done()
 	return nil
+}
+
+// presentWindow opens url presenting from its first slide, on the profile
+// mdlive keeps for it.
+func presentWindow(browser, url string) error {
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return err
+	}
+	profile := filepath.Join(cache, "mdlive", "present")
+	if err := os.MkdirAll(profile, 0o700); err != nil {
+		return err
+	}
+	return serve.Present(browser, url+"#slide-1", profile)
 }
