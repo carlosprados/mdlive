@@ -232,8 +232,11 @@ code whose lines light up group by group, one click each (reveal's syntax)
 
 - A slide too long for the screen shrinks its text to fit, down to 18 px
   of 26; titles keep their size. Past that, each click brings what it reveals
-  into view, a click with nothing left to reveal pages down, and ▾ marks
-  more below: a clicker reaches the end of any list.
+  into view, a click with nothing left to reveal pages down, ▾ marks more
+  below and ▴ more above: a clicker reaches the end of any list. A page
+  breaks between rows, paragraphs and items, never across one; a long
+  table's header stays on top while its rows scroll; going back from the
+  next slide opens this one at its end.
 - **In a talk (`style: slides`), a slide that does not fit 1280 × 720 even at
   18 px, with every step shown, stops the build**, by number, title and
   pixels; one that fits only shrunk warns with its size. Fix either by

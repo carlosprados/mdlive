@@ -11,7 +11,7 @@
   // A slide's text size, and the smallest a slide may shrink to so that it
   // fits: 18 px of 1280 still reads from the back of a room.
   var SIZE = 26, FLOOR = 18;
-  var main, slides = [], at = 0, step = 0, on = false, full = false, leaving = false, ui, button, moreMark;
+  var main, slides = [], at = 0, step = 0, on = false, full = false, leaving = false, ui, button, moreMark, lessMark;
   var speaker = null; // the speaker's window, once S opened it
   var blank = null, typed = "", typedAt = 0, laser = false, bar, veil, dot, jump, trail, trace = [], tracing = false;
   var ov = null, ovAt = 0, help = null;
@@ -178,6 +178,7 @@
   // figures keep theirs, only the text gives way.
   function shrink() {
     var fs = SIZE;
+    tail.style.height = "0px"; // ours, not the slide's: paginate sets it again
     main.style.fontSize = "";
     while (over() && fs > FLOOR) main.style.fontSize = --fs + "px";
     slides[at].size = fs;
@@ -208,17 +209,96 @@
     fs.forEach(function (f) { setGrow(f, Math.max(0, room / fs.length)); });
   }
 
-  // more marks a slide that goes on below the screen, even at FLOOR.
+  // more marks a slide that goes on below the screen, even at FLOOR, and
+  // one scrolled down that has more above: the top is out of sight too.
   function more() {
-    moreMark.hidden = !on || main.scrollTop + main.clientHeight >= main.scrollHeight - 2;
+    moreMark.hidden = !on || pageAt() >= pages.length - 1;
+    lessMark.hidden = !on || main.scrollTop <= 2;
   }
-  function down() { return main.scrollTop + main.clientHeight < main.scrollHeight - 2; }
+
   // A clicker has no scroll: a step's click pages through what is below.
-  function page(d) { main.scrollTop += d * (main.clientHeight - 96); more(); }
+  // The pages are cut once, when the slide is shown, and both directions
+  // walk the same list: computed from wherever the screen was, forward and
+  // back showed different pages. A page starts where a row, a paragraph or
+  // an item begins, never across one; a table's row goes under its header,
+  // which sticks on top. The last page starts clean too, with room left
+  // below (tail), rather than repeating the rows before it. A unit taller
+  // than most of the screen (a long code block) falls back to a stride.
+  var UNITS = "tr, li, p, pre, figure, img, blockquote, h2, h3, h4, h5, h6, dt, dd, .callout, [data-mdlive-block]";
+  // PAD leaves the top of a page clear for ▴.
+  var STUCK = 6, PAD = 28, pages = [0], tail;
+  function paginate() {
+    pages = [0];
+    tail.style.height = "0px";
+    var view = main.clientHeight;
+    var end = main.scrollHeight - parseFloat(getComputedStyle(main).paddingBottom);
+    if (!on || end - view <= 2) return;
+    // Rectangles are on the screen's scale, scrollTop on the slide's.
+    var box = main.getBoundingClientRect(), k = box.height / main.offsetHeight || 1, s0 = main.scrollTop;
+    var units = [], tables = [];
+    main.querySelectorAll("table").forEach(function (t) {
+      var r = t.getBoundingClientRect();
+      if (r.height && t.tHead) tables.push({ top: (r.top - box.top) / k + s0, bottom: (r.bottom - box.top) / k + s0 });
+    });
+    main.querySelectorAll(UNITS).forEach(function (el) {
+      if (el.tagName !== "TR" && el.closest("tr")) return; // the row is the unit
+      var r = el.getBoundingClientRect();
+      if (!r.height) return; // on another slide
+      var top = (r.top - box.top) / k + s0, h = el.tagName === "TR" && el.closest("table").tHead;
+      var sticky = !!h && !h.contains(el);
+      units.push({ el: el, top: top, bottom: top + r.height / k, sticky: sticky,
+        // The header covers the top of the screen, STUCK px above its edge.
+        cover: sticky ? h.getBoundingClientRect().height / k - STUCK : PAD });
+    });
+    for (var y = 0; y + view < end - 2 && pages.length < 100;) {
+      var edge = y + view, cut = null;
+      units.forEach(function (u) {
+        // The innermost cut: a row inside its table, an item inside its list.
+        if (u.top < edge && u.bottom > edge + 1 && (!cut || u.top > cut.top)) cut = u;
+      });
+      var b = cut ? cut.top - cut.cover : edge - PAD;
+      // Unless a row goes under its header, the margin above the page must
+      // not cut what is there: a unit it cuts starts the page instead, and
+      // the last rows of a table with a header (it would show stuck and
+      // cut) end above it.
+      for (var n = 0; n < 5 && !(cut && cut.sticky); n++) {
+        var was = b;
+        tables.forEach(function (t) { if (t.top < b && t.bottom > b && t.bottom <= edge) b = t.bottom; });
+        units.forEach(function (u) {
+          // Flush with it: a margin would cut the one before, and so on up.
+          if (!u.sticky && u.top < b - 1 && u.bottom > b + 3 && !(cut && u.el.contains(cut.el))) b = Math.min(b, u.top - 2);
+        });
+        if (b === was) break;
+      }
+      if (b < y + view * 0.4) b = y + view - 96;
+      pages.push(b);
+      y = b;
+    }
+    var room = pages[pages.length - 1] - (main.scrollHeight - view);
+    if (room > 0) tail.style.height = Math.ceil(room) + "px";
+  }
+  // pageAt is the page on the screen: the last that starts at or above it.
+  function pageAt() {
+    var i = 0;
+    while (i + 1 < pages.length && pages[i + 1] <= main.scrollTop + 2) i++;
+    return i;
+  }
+  function down() { return pageAt() < pages.length - 1; }
+  // page goes to the next page, or back to the start of this one when the
+  // wheel left it halfway, then to the one before.
+  function page(d) {
+    var i = pageAt();
+    main.scrollTop = d > 0 ? pages[i + 1] : main.scrollTop > pages[i] + 2 ? pages[i] : pages[Math.max(0, i - 1)];
+    more();
+  }
 
   // follow brings what the step just revealed into the screen, the first of
   // it before the rest, when the slide runs past it even shrunk.
+  // Coming back from the next slide, the slide opens at its end, where it
+  // was left: fit and the charts' redraw call follow again after go.
+  var toEnd = false;
   function follow() {
+    if (toEnd) { main.scrollTop = pages[pages.length - 1]; return; }
     if (step === 0) { main.scrollTop = 0; return; }
     var box = main.getBoundingClientRect(), k = box.height / main.offsetHeight || 1;
     var top = Infinity, bottom = -Infinity, pad = 24 * k;
@@ -287,6 +367,7 @@
     backdrop();
     shrink();
     grow();
+    paginate();
     follow();
     more();
     ui.textContent = (at + 1) + " / " + slides.length;
@@ -299,23 +380,25 @@
     // Redrawn, a chart may change height: fit the text again.
     requestAnimationFrame(function () {
       dispatchEvent(new Event("resize"));
-      requestAnimationFrame(function () { if (on) { shrink(); grow(); follow(); } });
+      requestAnimationFrame(function () { if (on) { shrink(); grow(); paginate(); follow(); more(); } toEnd = false; });
     });
   }
 
   function go(i, k) {
     at = Math.max(0, Math.min(slides.length - 1, i));
     step = k === "last" ? slides[at].steps : Math.max(0, Math.min(slides[at].steps, k || 0));
+    toEnd = k === "last";
     main.scrollTop = 0;
     show();
-    if (k === "last") { main.scrollTop = main.scrollHeight; more(); }
   }
   function next() {
+    toEnd = false;
     if (step < slides[at].steps) { step++; show(); }
     else if (down()) page(1);
     else if (at < slides.length - 1) go(at + 1, 0);
   }
   function prev() {
+    toEnd = false;
     if (step > 0) { step--; show(); }
     else if (main.scrollTop > 0) page(-1);
     else if (at > 0) go(at - 1, "last");
@@ -336,7 +419,9 @@
     document.querySelectorAll(".mdlive-on, .mdlive-later, .mdlive-past, .mdlive-now").forEach(function (el) { el.classList.remove("mdlive-on", "mdlive-later", "mdlive-past", "mdlive-now"); });
     main.classList.remove("mdlive-cover", "mdlive-first");
     main.style.zoom = main.style.left = main.style.top = main.style.fontSize = "";
-    moreMark.hidden = true;
+    moreMark.hidden = lessMark.hidden = true;
+    tail.style.height = "0px";
+    pages = [0];
     if (ov) ov.hidden = true;
     light();
     backdrop();
@@ -721,6 +806,16 @@
     moreMark.hidden = true;
     moreMark.setAttribute("aria-hidden", "true");
     document.body.appendChild(moreMark);
+    lessMark = document.createElement("div");
+    lessMark.className = "mdlive-present-more mdlive-present-less";
+    lessMark.textContent = "▴";
+    lessMark.hidden = true;
+    lessMark.setAttribute("aria-hidden", "true");
+    document.body.appendChild(lessMark);
+    tail = document.createElement("div");
+    tail.className = "mdlive-present-tail";
+    tail.setAttribute("aria-hidden", "true");
+    main.appendChild(tail);
     main.addEventListener("scroll", function () { if (on) more(); });
     bar = document.createElement("div");
     bar.className = "mdlive-present-bar";
@@ -861,6 +956,8 @@ body.mdlive-present main.mdlive-cover, body.mdlive-present main.mdlive-first {
   display: flex; flex-direction: column; justify-content: safe center;
 }
 .mdlive-present-more { display: none; }
+.mdlive-present-tail { display: none; }
+body.mdlive-present .mdlive-present-tail { display: block; }
 /* A slide's own background (backdrop in the script). */
 body.mdlive-present main.mdlive-bg { background: var(--mdlive-bg-color, var(--bs-body-bg)); }
 body.mdlive-present main.mdlive-bg::before {
@@ -957,6 +1054,19 @@ body.mdlive-present .mdlive-present-more:not([hidden]) {
   display: block; position: fixed; left: 50%; bottom: .3rem; z-index: 1001;
   transform: translateX(-50%); font-size: 1.4rem; line-height: 1;
   color: var(--mdlive-brand); pointer-events: none;
+}
+body.mdlive-present .mdlive-present-less:not([hidden]) { top: .3rem; bottom: auto; }
+/* A long table's header stays on top while its rows scroll, so a page of
+   rows still says what each column is. Its box must not scroll on its own
+   for that: a slide too wide shrinks its text instead (shrink). */
+body.mdlive-present .mdlive-table { overflow: visible; }
+body.mdlive-present main thead th {
+  /* Sticky holds inside the slide's padding: -48px is the screen's edge.
+     6 px more: Chrome leaves a sliver at the cell's top uncovered, and
+     the rows scrolling under showed through it (STUCK in the script). */
+  position: sticky; top: -54px; z-index: 1;
+  background: var(--mdlive-bg-color, var(--bs-body-bg));
+  box-shadow: inset 0 -1px 0 var(--bs-border-color);
 }
 body.mdlive-present main.mdlive-cover h1 { border: 0; margin: 0; }
 body.mdlive-present main.mdlive-first #title-block-header { border: 0; margin: 0; }
