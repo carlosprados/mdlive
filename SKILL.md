@@ -22,6 +22,7 @@ mdlive build report.md -o out/page.html
 mdlive build report.md --brand none     # no brand bundle
 mdlive serve report.md --browser vivaldi  # live: rebuilt and reloaded on save
 mdlive serve charla.md --share            # a talk the room follows on its phones
+mdlive serve informes/                    # every .md under it, from one index
 mdlive example                          # worked pages: informe, datos, arquitectura, superficie
 mdlive example informe ./out            # write one and its data/ to start from
 mdlive doctor                           # what is missing and how to install it
@@ -158,6 +159,11 @@ bookmarks keep working and a tab left open reloads itself when the server
 comes back. A `serve` of a file that is already served prints
 `… already served by another mdlive serve; opened it` and exits 0: do not
 start a second one, use that URL.
+
+A folder (`mdlive serve informes/`) is one server for every `.md` under it:
+an index at `/`, each page at `/<path>.md/`, built the first time it is
+opened and rebuilt on save from then on. Hidden folders, `node_modules` and
+`vendor` are left out. `--share` takes one file, not a folder.
 
 ## The browser check
 

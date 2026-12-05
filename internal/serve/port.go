@@ -51,11 +51,16 @@ func Running(key string) string {
 // ListenOwn binds host on key's own port (see Ports), the first of them not
 // held by another program, and a free one if all are.
 func (s *Server) ListenOwn(ctx context.Context, host, key string) (string, error) {
+	return ListenHandlerOwn(ctx, s, host, key)
+}
+
+// ListenHandlerOwn is ListenOwn for any handler (a Hub).
+func ListenHandlerOwn(ctx context.Context, h http.Handler, host, key string) (string, error) {
 	for _, p := range Ports(key) {
-		url, err := s.Listen(ctx, net.JoinHostPort(host, strconv.Itoa(p)))
+		url, err := ListenHandler(ctx, h, net.JoinHostPort(host, strconv.Itoa(p)))
 		if err == nil || !errors.Is(err, syscall.EADDRINUSE) {
 			return url, err
 		}
 	}
-	return s.Listen(ctx, net.JoinHostPort(host, "0"))
+	return ListenHandler(ctx, h, net.JoinHostPort(host, "0"))
 }
