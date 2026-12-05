@@ -274,8 +274,8 @@ func accents(light, dark theme.Palette) string {
 			words, theme.Reach(p.Primary, p.Background, theme.Graphics), p.Muted, p.Quote,
 			p.Background, p.Foreground, p.Heading, p.Link, p.Accent, p.Code, p.Surface, p.PageRule)
 	}
-	return fmt.Sprintf(`:root, body.quarto-light { %s }
-body.quarto-dark { %s }
+	return fmt.Sprintf(`:root, body.quarto-light { %s color-scheme: light; }
+body.quarto-dark { %s color-scheme: dark; }
 .header-section-number, #title-block-header .title, caption, figcaption,
 .figure-caption, .table-caption { color: var(--mdlive-brand); }
 #TOC .nav-link.active, nav[role=doc-toc] a.active, #TOC a.active,

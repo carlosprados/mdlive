@@ -83,5 +83,8 @@
 .mdlive-chart .mdlive-view { overflow-x: auto; }
 /* A chart's controls (a param's bind) in the brand, not the browser's blue. */
 .mdlive-chart .vega-bind input, .mdlive-chart .vega-bind select { accent-color: var(--mdlive-brand); }
+.mdlive-chart .vega-bind select, .mdlive-chart .vega-bind input:not([type=range]):not([type=checkbox]):not([type=radio]) {
+  color: var(--mdlive-text); background-color: var(--mdlive-surface); border: 1px solid var(--mdlive-rule); border-radius: 4px; padding: .1rem .3rem;
+}
 .mdlive-chart .vega-bind { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .5rem; }
 </style>

@@ -61,7 +61,12 @@ window.__mdliveCheck = (() => {
     const out = new Map();
     for (const el of document.body.querySelectorAll("*")) {
       if (el.closest(skip) || !shown(el)) continue;
-      const text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
+      let text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
+      // A control's words are not its text nodes: a select shows its chosen
+      // option (whose own box is never on screen), an input its value. A
+      // chart's menu drew its choice near black on a dark ground, unmeasured.
+      if (el.tagName === "SELECT") text = el.selectedIndex >= 0 ? el.options[el.selectedIndex].text.trim() : "";
+      else if (el.tagName === "INPUT" && /^(text|number|search|email|url|tel|)$/.test(el.type)) text = (el.value || el.placeholder || "").trim();
       if (!text) continue;
       const cs = getComputedStyle(el);
       const bg = ground(el);
