@@ -242,3 +242,20 @@ func TestKPIWrittenDigits(t *testing.T) {
 		t.Errorf("decimals 2.5: %v", err)
 	}
 }
+
+// The check compares background-checked with the name the author wrote;
+// the page itself only has the picture embedded, so a name lost here warns
+// on every checked slide, and a wrong one silences the wrong picture.
+func TestBackgroundName(t *testing.T) {
+	for in, want := range map[string]string{
+		`## A {background-image="a b.jpg" background-opacity="0.4"}`: `## A {background-image="a b.jpg" background-opacity="0.4" background-name="a b.jpg"}`,
+		`## A {background-image='p.png'}`:                            `## A {background-image='p.png' background-name="p.png"}`,
+		`## A {.c background-image=p.png}`:                           `## A {.c background-image=p.png background-name="p.png"}`,
+		`## A {background-color="#000"}`:                             `## A {background-color="#000"}`,
+		`## No attributes`:                                           `## No attributes`,
+	} {
+		if got := backgroundName(in); got != want {
+			t.Errorf("%s:\n got %s\nwant %s", in, got, want)
+		}
+	}
+}

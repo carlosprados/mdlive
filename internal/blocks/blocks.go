@@ -71,6 +71,7 @@ var (
 	d2LinkRe    = regexp.MustCompile(`!\[([^\]]*)\]\((<[^>\n]+\.(?i:d2)>|[^)\s<]+\.(?i:d2))(?:\s+(?:"[^"]*"|'[^']*'))?\)(\{[^}]*\})?`)
 	attrRe      = regexp.MustCompile(`(\w+)\s*=\s*"([^"]*)"|(\w+)\s*=\s*(\S+)`)
 	headingRe   = regexp.MustCompile(`^ {0,3}#{1,6}\s+(.*?)\s*#*\s*$`)
+	bgImageRe   = regexp.MustCompile(`\bbackground-image=(?:"([^"]*)"|'([^']*)'|([^\s}]+))`)
 )
 
 var chartFences = map[string]bool{"vegalite": true, "vega-lite": true, "vega": true, "vl": true}
@@ -102,6 +103,19 @@ func (b block) String() string {
 	return s
 }
 
+// backgroundName copies a slide's background-image, as written, into
+// background-name: the page embeds the picture as a data: URI, and the check
+// compares the name the author wrote in background-checked with this one.
+func backgroundName(line string) string {
+	m := bgImageRe.FindStringSubmatch(line)
+	end := strings.LastIndex(line, "}")
+	if m == nil || end < 0 {
+		return line
+	}
+	name := m[1] + m[2] + m[3]
+	return line[:end] + ` background-name="` + strings.ReplaceAll(name, `"`, "") + `"` + line[end:]
+}
+
 // Expand replaces every block in body. dir is the source's directory, what a
 // relative path in it means; lang is the page's language; d is the source's
 // data files, and may be nil.
@@ -117,6 +131,7 @@ func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser, 
 		if m == nil {
 			if h := headingRe.FindStringSubmatch(strings.TrimRight(line, "\r\n")); h != nil {
 				heading = h[1]
+				line = backgroundName(line)
 			}
 			s, err := r.links(line, dir, heading)
 			if err != nil {
