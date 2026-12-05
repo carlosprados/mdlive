@@ -900,9 +900,12 @@
     // The slide shown, its text fitted again after its charts drew.
     fit: function () {
       shrink();
-      return { size: slides[at].size, of: SIZE, floor: FLOOR,
+      var f = { size: slides[at].size, of: SIZE, floor: FLOOR,
         down: Math.round(main.scrollHeight - main.clientHeight),
         right: Math.round(main.scrollWidth - main.clientWidth) };
+      paginate(); // after measuring: its tail is ours, not the slide's
+      f.pages = pages.length;
+      return f;
     },
     exit: function () { exit(); return true; }
   };

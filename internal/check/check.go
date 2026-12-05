@@ -251,11 +251,15 @@ const pageText = `(() => {
 // slide that fits only shrunk warns, since how small still reads is a
 // judgement; one that runs past the screen even at the floor stops, since
 // that is measured. A page that is not a talk may be shown as slides too, and
-// a long section then shrinks and scrolls; nothing is measured for it.
+// a long section then shrinks and pages down: one that takes more than
+// MaxPages screens warns, since the page itself is right as it is.
 // Overflow is layout, the same in either theme, so it is measured in one.
 func checkSlides(page *browser.Page) (problems, warnings []string, err error) {
-	var deck bool
-	if err := page.Eval("!!(window.__mdlivePresent && __mdlivePresent.deck)", &deck, 5*time.Second); err != nil || !deck {
+	var deck, present bool
+	if err := page.Eval("!!window.__mdlivePresent", &present, 5*time.Second); err != nil || !present {
+		return nil, nil, err
+	}
+	if err := page.Eval("!!__mdlivePresent.deck", &deck, 5*time.Second); err != nil {
 		return nil, nil, err
 	}
 	if err := page.Resize(SlideW, SlideH); err != nil {
@@ -265,6 +269,7 @@ func checkSlides(page *browser.Page) (problems, warnings []string, err error) {
 	if err := page.Eval("__mdlivePresent.count()", &n, 5*time.Second); err != nil {
 		return nil, nil, err
 	}
+	var long []string // slides of a page taking more than MaxPages screens
 	for i := 0; i < n; i++ {
 		var shown, settled bool
 		if err := page.Eval(fmt.Sprintf("__mdlivePresent.show(%d)", i), &shown, 5*time.Second); err != nil {
@@ -284,6 +289,12 @@ func checkSlides(page *browser.Page) (problems, warnings []string, err error) {
 		if err := page.Eval("__mdlivePresent.fit()", &f, 5*time.Second); err != nil {
 			return nil, nil, err
 		}
+		if !deck {
+			if f.Pages > MaxPages {
+				long = append(long, fmt.Sprintf("%d %q (%d)", i+1, title, f.Pages))
+			}
+			continue
+		}
 		if p, w := f.judge(i+1, title); p != "" {
 			problems = append(problems, p)
 		} else if w != "" {
@@ -294,6 +305,11 @@ func checkSlides(page *browser.Page) (problems, warnings []string, err error) {
 	if err := page.Eval("__mdlivePresent.exit()", &done, 5*time.Second); err != nil {
 		return nil, nil, err
 	}
+	// One line for them all: a long report warns once, not per section.
+	if len(long) > 0 {
+		warnings = append(warnings, fmt.Sprintf("presented (P), these slides take more than %d screens each (in brackets): %s. Fine to read; to show it to a room, split them with another ##, or leave a long table to the page and put a summary on the slide",
+			MaxPages, strings.Join(long, ", ")))
+	}
 	return problems, warnings, nil
 }
 
@@ -302,7 +318,12 @@ func checkSlides(page *browser.Page) (problems, warnings []string, err error) {
 type fitting struct {
 	Size, Of, Floor int
 	Down, Right     int
+	Pages           int // screens it pages through, presented
 }
+
+// MaxPages is the most screens a slide of a page that is not a talk may
+// take before the build warns.
+const MaxPages = 3
 
 // judge says whether a slide stops the build (problem) or only warns.
 func (f fitting) judge(n int, title string) (problem, warning string) {
