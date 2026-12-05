@@ -100,3 +100,27 @@ func TestSplit(t *testing.T) {
 		t.Errorf("a missing face must stop refs: %v", err)
 	}
 }
+
+// A diagram's own <style> (Mermaid writes one of 5 KB or more) moved to a
+// <link> inside its <svg> is never loaded: the diagram comes out blank.
+func TestSplitKeepsSVGStyle(t *testing.T) {
+	css := strings.Repeat(".n{fill:red}", minInline)
+	page := `<p><svg viewBox="0 0 1 1"><style>` + css + `</style><g><svg><rect/></svg></g><style>` + css + `</style></svg></p><style>` + css + `</style>`
+	out, files, err := Split([]byte(page), "/_mdlive/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(out), "<style>"); n != 2 {
+		t.Errorf("want both styles inside the svg kept, %d kept", n)
+	}
+	if !strings.HasSuffix(string(out), `<link rel="stylesheet" href="/_mdlive/`+firstName(files)+`">`) || len(files) != 1 {
+		t.Errorf("the page's own style after the svg was not split: %s", out[len(out)-80:])
+	}
+}
+
+func firstName(files map[string][]byte) string {
+	for n := range files {
+		return n
+	}
+	return ""
+}
