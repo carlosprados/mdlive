@@ -21,6 +21,7 @@ mdlive build report.md                  # report.html beside it: one file, offli
 mdlive build report.md -o out/page.html
 mdlive build report.md --brand none     # no brand bundle
 mdlive build charla.md --slides-pdf     # also charla.pdf: the slides, a page per screen
+mdlive build post.md --theme ../theme   # dressed in a site theme: colours, CSS, header, footer
 mdlive serve report.md --browser vivaldi  # live: rebuilt and reloaded on save
 mdlive serve charla.md --share            # a talk the room follows on its phones
 mdlive serve informes/                    # every .md under it, from one index
@@ -121,6 +122,69 @@ Texto, listas, tablas Markdown, imágenes relativas al fichero, código.
   'self' 'unsafe-inline'` (libraries set styles at run time), `font-src
   'self' data:` (Quarto's heading-anchor icon), `img-src 'self' data:`
   (logos, pictures and favicons beside the source stay inside the page).
+- A site dresses every page the same way with a theme: a folder, kept with
+  the site (never in mdlive), given with `--theme <dir>` on build and serve.
+  The brand still gives the logo and the faces; the page is still dark with
+  a switch to light, and every check runs on both with the theme on. Each
+  file is optional:
+
+  ```text
+  theme/
+    theme.yaml    colours per scheme, which win over the derived ones
+    site.css      the site's CSS, loaded after all of mdlive's
+    header.html   above the page; footer.html below it
+  ```
+
+  ```yaml
+  # theme.yaml — every key optional; one left out is derived, as without a theme
+  dark:
+    ground: "04070C"
+    text: "CBD5E1"
+    heading: "E6EDF7"
+    link: "38BDF8"
+    code: "22D3EE"        # inline code, on surface
+    surface: "151D2B"     # behind code
+    muted: "AAB4C4"       # the contents, labels
+    quote: "AAB4C4"
+    rule: "rgba(148, 180, 220, 0.18)"   # the page's lines; rgb()/rgba() allowed here only
+    accent: "38BDF8"
+  light:
+    ground: "F8FAFC"
+    # … the same keys
+  ```
+
+  A key it does not know stops (`dark.qoute` — did you mean dark.quote?),
+  and so does any colour that carries words under 4.5:1 on what it is set
+  on, naming the nearest colour that reads: `dark.quote #6B7687 reads at
+  4.39:1 on dark.ground #04070C, under 4.5:1. Fix: set dark.quote: #6D788A,
+  the nearest that reads`. A surface
+  that sinks the code highlighting stops the same way. Charts, diagrams and
+  the pause screen take the theme's ground, text, link and accent; the rule
+  stays on the page.
+
+  `header.html` and `footer.html` are HTML as written (inline style and
+  script too), with `{{title}}` and `{{meta.<key>}}` from the front matter
+  filled in and escaped; a key the front matter lacks stops. They are
+  hidden while presenting. `site.css` styles them on mdlive's custom
+  properties, which hold the colour of the scheme on screen:
+  `--mdlive-ground`, `--mdlive-text`, `--mdlive-heading`, `--mdlive-link`,
+  `--mdlive-accent`, `--mdlive-code`, `--mdlive-surface`, `--mdlive-muted`,
+  `--mdlive-quote`, `--mdlive-rule`, `--mdlive-brand`. The header sits in
+  `.mdlive-site-header`, the footer in `.mdlive-site-footer`.
+
+  ```html
+  <!-- header.html -->
+  <nav class="site-bar"><a href="{{meta.back}}">← Volver</a> {{title}}</nav>
+  ```
+
+  ```css
+  /* site.css */
+  .site-bar { background: var(--mdlive-surface); border-bottom: 1px solid var(--mdlive-rule); }
+  .site-bar a { color: var(--mdlive-link); }
+  ```
+
+  A picture site.css draws must be a `data:` URI or an address the site
+  serves: the page does not carry files beside the theme.
 - What a page must not name — a client, a lab's real data, internal keys,
   a product not to be named outside — stops the build. Lists in
   `~/.config/mdlive/config.yaml`, for every page and per brand, and in the

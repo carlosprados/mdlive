@@ -3,5 +3,7 @@
 # Handoffs and working notes from other sessions quote client documents.
 /docs/
 *.html
+# The test theme's header and footer are sources, not built pages.
+!testdata/theme/*.html
 !/internal/**/*.html
 .quarto/

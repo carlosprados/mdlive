@@ -29,10 +29,19 @@ const (
 )
 
 // Brand is the brand's colours as written, "#RRGGBB". Ground is the brand's
-// own dark, "" for none.
+// own dark, "" for none. OwnLight and OwnDark are a site theme's colours
+// for each scheme (see package sitetheme), which win over the derived ones.
 type Brand struct {
 	Primary, Text, Rule, Link, Accent string
 	Ground                            string
+	OwnLight, OwnDark                 Own
+}
+
+// Own is a site theme's colours for one scheme: "#RRGGBB", "" to derive it.
+// Rule is CSS (it may carry alpha) and is drawn only on the page: a hairline
+// at 0.18 alpha suits a page and vanishes from a diagram's borders.
+type Own struct {
+	Ground, Text, Heading, Link, Code, Surface, Muted, Quote, Rule, Accent string
 }
 
 // OwnGround is how far a brand's dark must sit from white to be the page's
@@ -44,6 +53,9 @@ const OwnGround = 12.0
 // enough, else DarkGround. A light slides background is a choice for
 // slides, not a dark ground, and is left to them.
 func (b Brand) Dark() string {
+	if b.OwnDark.Ground != "" {
+		return normal(b.OwnDark.Ground)
+	}
 	if b.Ground != "" {
 		if _, err := parse(b.Ground); err == nil && Contrast(b.Ground, LightGround) >= OwnGround {
 			return normal(b.Ground)
@@ -52,9 +64,12 @@ func (b Brand) Dark() string {
 	return DarkGround
 }
 
-// Palette is one theme's colours.
+// Palette is one theme's colours. The second line is the page's alone:
+// headings, inline code, the box behind code, secondary words, quotes and
+// the page's lines (PageRule, any CSS colour).
 type Palette struct {
 	Background, Foreground, Primary, Rule, Link, Accent string
+	Heading, Code, Surface, Muted, Quote, PageRule      string
 }
 
 // Derive gives the light and the dark palette. Light keeps every colour the
@@ -67,13 +82,17 @@ func Derive(b Brand) (light, dark Palette, err error) {
 			return light, dark, err
 		}
 	}
+	lg := LightGround
+	if b.OwnLight.Ground != "" {
+		lg = normal(b.OwnLight.Ground)
+	}
 	light = Palette{
-		Background: LightGround,
-		Foreground: Reach(b.Text, LightGround, Text),
+		Background: lg,
+		Foreground: Reach(b.Text, lg, Text),
 		Primary:    b.Primary,
 		Rule:       b.Rule,
-		Link:       Reach(b.Link, LightGround, Text),
-		Accent:     Reach(b.Accent, LightGround, Text),
+		Link:       Reach(b.Link, lg, Text),
+		Accent:     Reach(b.Accent, lg, Text),
 	}
 	g := b.Dark()
 	dark = Palette{
@@ -84,8 +103,106 @@ func Derive(b Brand) (light, dark Palette, err error) {
 		Link:       Reach(b.Link, g, Text),
 		Accent:     Reach(b.Accent, g, Text),
 	}
-	return light, dark, nil
+	return own(light, b.OwnLight), own(dark, b.OwnDark), nil
 }
+
+// own lays a theme's colours over a derived palette, and derives what is
+// left of the page's own line from the result.
+func own(p Palette, o Own) Palette {
+	pick := func(set, derived string) string {
+		if set != "" {
+			return set
+		}
+		return derived
+	}
+	p.Foreground = pick(o.Text, p.Foreground)
+	p.Link = pick(o.Link, p.Link)
+	p.Accent = pick(o.Accent, p.Accent)
+	// A light ground gets a grey box behind code; a dark one, a step off it.
+	surface := "#F1F3F4"
+	if IsDark(p.Background) {
+		surface = Mix(p.Background, "#FFFFFF", 0.935)
+	}
+	p.Surface = pick(o.Surface, surface)
+	p.Heading = pick(o.Heading, p.Foreground)
+	p.Code = pick(o.Code, Reach(p.Foreground, p.Surface, Text))
+	// Quarto greys secondary words to 2:1 on white; a quieter grey that
+	// still reads.
+	p.Muted = pick(o.Muted, Reach(Mix(p.Foreground, p.Background, 0.75), p.Background, Text))
+	p.Quote = pick(o.Quote, p.Muted)
+	p.PageRule = pick(o.Rule, p.Rule)
+	return p
+}
+
+// IsDark reports whether words on c should be light.
+func IsDark(c string) bool {
+	return Contrast(c, "#FFFFFF") > Contrast(c, "#000000")
+}
+
+// Normal is c as "#RRGGBB", or an error saying it is not a colour.
+func Normal(c string) (string, error) {
+	v, err := parse(c)
+	if err != nil {
+		return "", err
+	}
+	return format(v), nil
+}
+
+// Shortfall is a colour of a palette that does not read where it is set.
+type Shortfall struct {
+	Key, Colour, On string
+	Ratio, Want     float64
+	// Fix is the nearest colour in the same hue that reads.
+	Fix string
+}
+
+// Audit measures every colour of p that carries words against what it is
+// set on: the ground, or the box behind code. Keys are a theme file's.
+func Audit(p Palette) []Shortfall {
+	var out []Shortfall
+	for _, c := range []struct{ key, colour, on string }{
+		{"text", p.Foreground, p.Background},
+		{"heading", p.Heading, p.Background},
+		{"link", p.Link, p.Background},
+		{"accent", p.Accent, p.Background},
+		{"muted", p.Muted, p.Background},
+		{"quote", p.Quote, p.Background},
+		{"code", p.Code, p.Surface},
+	} {
+		if r := Contrast(c.colour, c.on); r < Text {
+			out = append(out, Shortfall{c.key, c.colour, c.on, r, Text, Reach(c.colour, c.on, Text)})
+		}
+	}
+	// The highlighting's tokens are set on the surface too, and were tuned
+	// for a pale grey and a near black: a surface off those can sink them.
+	tokens := HighlightLight
+	if IsDark(p.Background) {
+		tokens = HighlightDark
+	}
+	worst, wr := "", math.Inf(1)
+	for _, t := range tokens {
+		if r := Contrast(t, p.Surface); r < wr {
+			worst, wr = t, r
+		}
+	}
+	if wr < Text {
+		fix := p.Surface
+		for range 3 { // moving off one token can near another
+			for _, t := range tokens {
+				fix = Reach(fix, t, Text)
+			}
+		}
+		out = append(out, Shortfall{"surface", p.Surface, worst, wr, Text, fix})
+	}
+	return out
+}
+
+// The code highlighting's token colours (Quarto's a11y styles, which mdlive
+// sets): each reads at 4.5:1 on the box behind code mdlive draws.
+var (
+	HighlightLight = []string{"#00769E", "#008000", "#06287E", "#545454", "#696969", "#7928A1", "#A55A00", "#D91E18"}
+	HighlightDark  = []string{"#00E0E0", "#ABE338", "#D4D0AB", "#DCC6E0", "#F5AB35", "#F8F8F2", "#FFA07A", "#FFD700"}
+)
 
 // Reach returns c when it already has ratio against ground, and otherwise c
 // with its lightness moved away from the ground's, in its own hue and

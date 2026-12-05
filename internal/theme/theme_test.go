@@ -87,3 +87,26 @@ func TestBrandGround(t *testing.T) {
 		}
 	}
 }
+
+// A site theme's colour wins; what it leaves out is derived against its
+// ground, not the brand's.
+func TestDeriveOwn(t *testing.T) {
+	b := Brand{Primary: "#0EA5E9", Text: "#0F172A", Rule: "#94A3B8", Link: "#0369A1", Accent: "#0369A1", Ground: "#05080D",
+		OwnDark: Own{Ground: "#04070C", Quote: "#AAB4C4", Rule: "rgba(148,180,220,0.18)"}}
+	_, dark, err := Derive(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dark.Background != "#04070C" || dark.Quote != "#AAB4C4" || dark.PageRule != "rgba(148,180,220,0.18)" {
+		t.Errorf("own colours lost: %+v", dark)
+	}
+	if r := Contrast(dark.Foreground, "#04070C"); r < Body {
+		t.Errorf("text derived at %.2f:1 on the theme's ground", r)
+	}
+	if r := Contrast(dark.Muted, "#04070C"); r < Text {
+		t.Errorf("muted derived at %.2f:1 on the theme's ground", r)
+	}
+	if dark.Rule == dark.PageRule {
+		t.Error("the page's alpha rule reached the figures' rule")
+	}
+}

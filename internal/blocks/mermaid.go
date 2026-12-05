@@ -77,7 +77,7 @@ func mermaidVars(p theme.Palette, link, accent string, series []string) map[stri
 	fill := func(c string, f float64) string { return fillUnder(text, c, ground, f) }
 	primary := fill(p.Primary, 0.35)
 	v := map[string]any{
-		"darkMode":   ground != theme.LightGround,
+		"darkMode":   theme.IsDark(ground),
 		"background": ground, "fontSize": fmt.Sprintf("%.0fpx", mermaidFontPx),
 		"primaryColor": primary, "primaryTextColor": text, "primaryBorderColor": line,
 		"secondaryColor": fill(link, 0.25), "secondaryTextColor": text, "secondaryBorderColor": theme.Reach(link, ground, theme.Graphics),

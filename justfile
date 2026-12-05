@@ -45,7 +45,8 @@ vendor:
     (cd "$v" && sha256sum *.js > SHA256SUMS && cat SHA256SUMS)
 
 # Every page in testdata/traps must fail, with the message its first line
-# expects; the fixtures in testdata must build clean.
+# expects; the fixtures in testdata must build clean, and themed.md with the
+# test theme in testdata/theme.
 traps: build
     #!/usr/bin/env bash
     set -uo pipefail
@@ -57,6 +58,12 @@ traps: build
             echo "ok   $f builds clean"
         fi
     done
+    # The site theme mdlive's own tests dress pages in, dark and light.
+    if ! out=$(./mdlive build testdata/themed.md --brand none --theme testdata/theme -o /dev/null 2>&1); then
+        echo "FAIL testdata/themed.md did not build with testdata/theme:"; echo "$out"; fail=1
+    else
+        echo "ok   testdata/themed.md builds clean with testdata/theme"
+    fi
     for f in testdata/traps/*.md; do
         want=$(sed -n 's/^<!-- expect: \(.*\) -->$/\1/p' "$f" | head -1)
         if out=$(./mdlive build "$f" --brand none -o /dev/null 2>&1); then

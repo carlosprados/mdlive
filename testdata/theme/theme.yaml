@@ -1,0 +1,25 @@
+# A synthetic site theme, for mdlive's own tests: night blue and cyan in the
+# dark, slate on near white in the light. Every key is optional; a colour
+# left out is derived from the brand, as without a theme.
+dark:
+  ground: "0B1220"
+  text: "CBD5E1"
+  heading: "E6EDF7"
+  link: "38BDF8"
+  code: "67E8F9"      # inline code, on surface
+  surface: "152033"   # behind code
+  muted: "9AA7BA"     # the contents, labels
+  quote: "AAB4C4"
+  rule: "rgba(148, 180, 220, 0.18)"
+  accent: "22D3EE"
+light:
+  ground: "F8FAFC"
+  text: "1E293B"
+  heading: "0F172A"
+  link: "0369A1"
+  code: "155E75"
+  surface: "EFF3F7"
+  muted: "475569"
+  quote: "475569"
+  rule: "rgba(15, 23, 42, 0.14)"
+  accent: "0369A1"
