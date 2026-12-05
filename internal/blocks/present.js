@@ -569,12 +569,15 @@
     var t = e.target;
     return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   }
-  // B (or .) blacks the screen, W (or ,) whitens it: the room looks at
-  // the speaker. A clicker's "blank" button sends one of them.
+  // B (or .) pauses the slides on a neon scene in the brand's colours
+  // (pause.js), W (or ,) blacks the screen: the room looks at the speaker.
+  // A clicker's "blank" button sends one of them.
   function setBlank(c) {
     blank = c;
     veil.hidden = !c;
-    if (c) veil.style.background = c;
+    if (window.__mdlivePause) __mdlivePause.stop();
+    if (c === "scene" && window.__mdlivePause && cfg.pause) __mdlivePause.start(veil, cfg.pause);
+    else if (c) veil.style.background = c === "scene" ? "#000" : c;
   }
   // D draws on the slide with a mouse, a pen or a finger; C wipes the
   // slide. Strokes belong to their slide and are kept in its own
@@ -753,7 +756,7 @@
     }
     if (blank) {
       // Any key brings the slide back; the blanking keys toggle.
-      if (/^[bBwW.,]$/.test(k) && (blank === "#000") === /^[bB.]$/.test(k)) { setBlank(null); return true; }
+      if (/^[bBwW.,]$/.test(k) && (blank === "scene") === /^[bB.]$/.test(k)) { setBlank(null); return true; }
       if (!/^[bBwW.,]$/.test(k)) { setBlank(null); return true; }
     }
     if (/^[0-9]$/.test(k)) { digit(k); return true; }
@@ -764,8 +767,8 @@
       return true;
     }
     switch (k) {
-      case "b": case "B": case ".": setBlank("#000"); return true;
-      case "w": case "W": case ",": setBlank("#fff"); return true;
+      case "b": case "B": case ".": setBlank("scene"); return true;
+      case "w": case "W": case ",": setBlank("#000"); return true;
       case "l": case "L": setLaser(!laser); return true;
       case "o": case "O": overview(true); return true;
       case "d": case "D": setDraw(!drawing); return true;
