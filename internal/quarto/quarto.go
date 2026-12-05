@@ -130,6 +130,9 @@ func Render(o Options) (string, error) {
 		return "", err
 	}
 	out := filepath.Join(o.Work, Stem+".html")
+	if err := rootLinks(out); err != nil {
+		return "", err
+	}
 	if o.Mode == Send {
 		if err := rebase(out); err != nil {
 			return "", err
@@ -399,12 +402,26 @@ func filters(meta map[string]any) []any {
 	return append(out, "quarto")
 }
 
+// rootScheme carries a link from the site's root across Quarto.
+const rootScheme = "mdlive-root:"
+
 // preFilter runs before Quarto's own filters, for what they would drop.
 // Code stepped line by line on a slide, reveal's code-line-numbers="1-3|5":
 // Quarto keeps only "number the lines" and loses the steps, exit 0. They
 // are kept on a box around the block, which the slides step through (a
 // step that is not lines stopped before, in codeSteps).
-const preFilter = `function CodeBlock(c)
+const preFilter = `-- A link from the site's root (/posts/x/) is the site's, never a file
+-- here: Quarto read it against its project and wrote ./posts/x/, which from
+-- /live/<slug>/ is a 404 (and //host/a lost a slash). It crosses Quarto
+-- behind a scheme Quarto leaves alone, and Render puts the slash back.
+function Link(l)
+  if l.target:sub(1, 1) == "/" then
+    l.target = "` + rootScheme + `" .. l.target
+    return l
+  end
+end
+
+function CodeBlock(c)
   local v = c.attributes["code-line-numbers"]
   if v and v ~= "true" and v ~= "false" then
     c.attributes["code-line-numbers"] = nil
@@ -440,6 +457,19 @@ function Table(t)
   return pandoc.Div({t}, pandoc.Attr("", {"mdlive-table"}))
 end
 `
+
+// rootLinks puts back the links preFilter carried across Quarto.
+func rootLinks(path string) error {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	fixed := strings.ReplaceAll(string(raw), `href="`+rootScheme, `href="`)
+	if len(fixed) == len(raw) {
+		return nil
+	}
+	return os.WriteFile(path, []byte(fixed), 0o644)
+}
 
 var quartoVersionRe = regexp.MustCompile(`^(\d+)\.(\d+)`)
 
