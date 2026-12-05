@@ -36,6 +36,10 @@ the system's default (or browser: in ~/.config/mdlive/config.yaml). The page
 is served on localhost only: --listen 0.0.0.0:PORT shows it to the network,
 and is never the default. Ctrl-C stops it.
 
+Each file has its own port, the same on every run: a tab left open reloads
+itself when the server comes back, and serving a file already served opens
+that one instead of starting another.
+
 --share serves it to the local network for a talk: it prints a ?follow
 address, and whoever opens it sees the slides you show, as you step. Only
 this machine leads; other machines get the page and its pictures, never the
@@ -46,6 +50,18 @@ files beside the source.`,
 				return err
 			}
 			src := args[0]
+			key := abs(src)
+			// Served already: open that one, not a second server on
+			// another port with a second build.
+			if !cmd.Flags().Changed("listen") && !share {
+				if url := serve.Running(key); url != "" {
+					fmt.Fprintf(cmd.OutOrStdout(), "%s  already served by another mdlive serve; opened it\n", url)
+					if !noOpen {
+						return serve.Open(browserName(browser), url)
+					}
+					return nil
+				}
+			}
 			logf := func(f string, a ...any) { fmt.Fprintf(cmd.ErrOrStderr(), f+"\n", a...) }
 			build := func() (string, []string, error) {
 				d, err := doc.Read(src)
@@ -79,6 +95,7 @@ files beside the source.`,
 			if err != nil {
 				return err
 			}
+			s.Owns(key)
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 			if share {
@@ -89,7 +106,13 @@ files beside the source.`,
 				listen = net.JoinHostPort("0.0.0.0", port)
 				s.Share()
 			}
-			url, err := s.Listen(ctx, listen)
+			var url string
+			if cmd.Flags().Changed("listen") {
+				url, err = s.Listen(ctx, listen)
+			} else {
+				host, _, _ := net.SplitHostPort(listen)
+				url, err = s.ListenOwn(ctx, host, key)
+			}
 			if err != nil {
 				return err
 			}
@@ -105,11 +128,7 @@ files beside the source.`,
 				}
 			}
 			if !noOpen {
-				name := browser
-				if name == "" {
-					name = mdliveConfig().Browser
-				}
-				if err := serve.Open(name, url); err != nil {
+				if err := serve.Open(browserName(browser), url); err != nil {
 					logf("mdlive: %v", err)
 				}
 			}
@@ -117,7 +136,7 @@ files beside the source.`,
 		},
 	}
 	c.Flags().StringVar(&browser, "browser", "", "chrome, chromium, vivaldi, firefox, brave or edge (default: the system's)")
-	c.Flags().StringVar(&listen, "listen", "127.0.0.1:0", "address to serve on; port 0 picks a free one")
+	c.Flags().StringVar(&listen, "listen", "127.0.0.1:0", "address to serve on (default: localhost, on the file's own port); port 0 picks a free one")
 	c.Flags().BoolVar(&noOpen, "no-open", false, "serve without opening a browser")
 	c.Flags().BoolVar(&share, "share", false, "serve to the local network: others follow the slides at the ?follow address it prints")
 	return c
@@ -164,4 +183,12 @@ func abs(p string) string {
 		return p
 	}
 	return a
+}
+
+// browserName is --browser, or browser: in the config.
+func browserName(flag string) string {
+	if flag != "" {
+		return flag
+	}
+	return mdliveConfig().Browser
 }
