@@ -274,7 +274,10 @@ code whose lines light up group by group, one click each (reveal's syntax)
   `## Title {background-color="#0b3d91"}` (its words turn white or near
   black, whichever reads) or `{background-image="photo.jpg"
   background-opacity="0.5"}` (`background-size`, `background-position` too).
-  A picture warns: whether words read over it is not measured.
+  A picture warns: whether words read over it is not measured. Once you
+  have looked at it in both themes, say so on the slide, naming that
+  picture: `{background-image="photo.jpg" background-checked="photo.jpg"}`
+  silences it; swap the picture and it warns again.
 - reveal's fragments, one click each: `[words]{.fragment}` or
   `::: {.fragment}` appears; with `.fade-out` it goes, `.semi-fade-out`
   dims, `.strike` crosses out, `.grow`/`.shrink` scale, `.highlight` turns

@@ -168,13 +168,20 @@ func Run(br *browser.Browser, pageURL string, guard func(text string) []string) 
 
 	// A slide on a picture: whether its words read over it depends on the
 	// picture, which is not measured. A colour is: present.js inks the
-	// words white or dark against it.
-	var pictured []string
-	if err := page.Eval(`[...document.querySelectorAll("section[data-background-image]")].map(s => (s.querySelector("h1, h2") || s).textContent.trim())`, &pictured, 5*time.Second); err != nil {
+	// words white or dark against it. The author who looked says so on the
+	// slide, naming the picture looked at: another picture warns again.
+	var pictured []struct{ Title, Image, Checked string }
+	if err := page.Eval(`[...document.querySelectorAll("section[data-background-image]")].map(s => ({Title: (s.querySelector("h1, h2") || s).textContent.trim(), Image: s.dataset.backgroundName || s.dataset.backgroundImage, Checked: s.dataset.backgroundChecked || ""}))`, &pictured, 5*time.Second); err != nil {
 		return nil, nil, err
 	}
-	for _, t := range pictured {
-		small = append(small, fmt.Sprintf("slide %q has a background image: whether its text reads over the picture is not measured. Fix: look at it in both themes, and lower background-opacity if it does not read", t))
+	for _, p := range pictured {
+		switch p.Checked {
+		case p.Image:
+		case "":
+			small = append(small, fmt.Sprintf("slide %q has a background image: whether its text reads over the picture is not measured. Fix: look at it in both themes, lower background-opacity if it does not read, then write background-checked=%q beside it", p.Title, p.Image))
+		default:
+			small = append(small, fmt.Sprintf("slide %q: background-checked names %q, but its picture is %q, not looked at. Fix: look at it in both themes, then write background-checked=%q", p.Title, p.Checked, p.Image, p.Image))
+		}
 	}
 
 	own := ""
