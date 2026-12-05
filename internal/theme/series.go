@@ -53,6 +53,29 @@ func Series(brand []string, ground string) []string {
 	return out
 }
 
+// HueClash is the first pair of cs closer in hue than a chart can tell
+// apart, or "", "": Series would drop the second. Greys have no hue.
+func HueClash(cs []string) (string, string) {
+	type hued struct {
+		c string
+		h float64
+	}
+	var seen []hued
+	for _, c := range cs {
+		h, s, _ := toHSL(mustParse(c))
+		if s < 0.15 {
+			continue
+		}
+		for _, o := range seen {
+			if hueGap(h*360, o.h) < minHueGap {
+				return o.c, c
+			}
+		}
+		seen = append(seen, hued{c, h * 360})
+	}
+	return "", ""
+}
+
 func hueGap(a, b float64) float64 {
 	d := math.Abs(a - b)
 	return math.Min(d, 360-d)

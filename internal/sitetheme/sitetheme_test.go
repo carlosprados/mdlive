@@ -82,3 +82,19 @@ func TestCheck(t *testing.T) {
 		t.Errorf("a theme that reads: %v", err)
 	}
 }
+
+// The theme's palette wins over the brand's; two hues a chart cannot tell
+// apart stop, rather than one being dropped in silence.
+func TestPalette(t *testing.T) {
+	th, err := Load(dir(t, map[string]string{"theme.yaml": "palette: [38BDF8, 4ADE80, FBBF24, C084FC]\n"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := th.Apply(brand.None()); strings.Join(b.Series, " ") != "#38BDF8 #4ADE80 #FBBF24 #C084FC" {
+		t.Errorf("series %v", b.Series)
+	}
+	_, err = Load(dir(t, map[string]string{"theme.yaml": "palette: [38BDF8, 0EA5E9]\n"}))
+	if err == nil || !strings.Contains(err.Error(), "#38BDF8 and #0EA5E9 are too close in hue") {
+		t.Errorf("close hues: %v", err)
+	}
+}

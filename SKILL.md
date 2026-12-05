@@ -151,7 +151,13 @@ Texto, listas, tablas Markdown, imágenes relativas al fichero, código.
   light:
     ground: "F8FAFC"
     # … the same keys
+  palette: [38BDF8, 4ADE80, FBBF24, C084FC]   # charts' series, in order
   ```
+
+  `palette` is the charts' series colours (Vega-Lite, Plotly, Mermaid) and
+  wins over the brand's `figures.palette`: the site's colours, kept with the
+  site, while the bundle's stay for mdbrand's PDF. Each is held to 3:1 on
+  each scheme's ground; two closer than 30° in hue stop the build.
 
   A key it does not know stops (`dark.qoute` — did you mean dark.quote?),
   and so does any colour that carries words under 4.5:1 on what it is set

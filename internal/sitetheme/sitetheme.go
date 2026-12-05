@@ -2,7 +2,8 @@
 // site the same way, beside the brand (which still gives the logo and the
 // faces). It holds up to four files, each optional:
 //
-//	theme.yaml   the colours of each scheme, which win over the derived ones
+//	theme.yaml   the colours of each scheme, which win over the derived ones,
+//	             and the charts' series palette, which wins over the brand's
 //	site.css     the site's own CSS, loaded after all of mdlive's
 //	header.html  above the page, {{title}} and {{meta.<key>}} filled in
 //	footer.html  below it, the same
@@ -38,10 +39,12 @@ var keys = []string{"ground", "text", "heading", "link", "code", "surface", "mut
 
 // Theme is a theme folder, read.
 type Theme struct {
-	Dir               string
-	Light, Dark       theme.Own
-	CSS               string
-	Header, Footer    string
+	Dir            string
+	Light, Dark    theme.Own
+	CSS            string
+	Header, Footer string
+	// Palette is the charts' series colours, "#RRGGBB", in order.
+	Palette           []string
 	lightSet, darkSet map[string]bool
 }
 
@@ -121,6 +124,12 @@ func (t *Theme) colours(src string) error {
 	t.lightSet, t.darkSet = map[string]bool{}, map[string]bool{}
 	for i := 0; i+1 < len(top.Content); i += 2 {
 		scheme, body := top.Content[i].Value, top.Content[i+1]
+		if scheme == "palette" {
+			if err := t.palette(body); err != nil {
+				return err
+			}
+			continue
+		}
 		var own *theme.Own
 		var set map[string]bool
 		switch scheme {
@@ -129,7 +138,7 @@ func (t *Theme) colours(src string) error {
 		case "dark":
 			own, set = &t.Dark, t.darkSet
 		default:
-			return unknown(scheme, []string{"light", "dark"}, "a scheme")
+			return unknown(scheme, []string{"light", "dark", "palette"}, "a key")
 		}
 		if body.Kind != yaml.MappingNode {
 			return fmt.Errorf("%s: it is not a map of colours (%s)", scheme, strings.Join(keys, ", "))
@@ -155,6 +164,26 @@ func (t *Theme) colours(src string) error {
 			}
 			set[k] = true
 		}
+	}
+	return nil
+}
+
+// palette reads the series colours. Two the author chose too close in hue
+// stop: Series would drop the second in silence, and a chart would draw one
+// series fewer colours than the theme lists.
+func (t *Theme) palette(n *yaml.Node) error {
+	if n.Kind != yaml.SequenceNode || len(n.Content) == 0 {
+		return errors.New("palette: it is not a list of colours, one per series, in order")
+	}
+	for i, c := range n.Content {
+		v, err := theme.Normal(strings.TrimSpace(c.Value))
+		if err != nil {
+			return fmt.Errorf("palette[%d]: %q is not RRGGBB", i, c.Value)
+		}
+		t.Palette = append(t.Palette, v)
+	}
+	if a, b := theme.HueClash(t.Palette); a != "" {
+		return fmt.Errorf("palette: %s and %s are too close in hue for a chart to tell their series apart (30° at least). Fix: take one of them out, or pick another hue", a, b)
 	}
 	return nil
 }
@@ -186,6 +215,9 @@ func unknown(k string, known []string, what string) error {
 // Apply dresses b in the theme's colours.
 func (t *Theme) Apply(b brand.Brand) brand.Brand {
 	b.OwnLight, b.OwnDark = t.Light, t.Dark
+	if len(t.Palette) > 0 {
+		b.Series = t.Palette
+	}
 	return b
 }
 
