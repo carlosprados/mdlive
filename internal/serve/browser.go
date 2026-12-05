@@ -66,3 +66,47 @@ func unknown(name string) error {
 	sort.Strings(names)
 	return fmt.Errorf("browser %q: mdlive knows %s", name, strings.Join(names, ", "))
 }
+
+// chromium are the browsers that take Chrome's flags, for Present.
+var chromium = []string{"chrome", "chromium", "vivaldi", "brave", "edge"}
+
+// Present opens url as a presentation: an app window (no tabs, no address
+// bar) on a profile of its own under profile, so the owner's extensions,
+// notifications, bookmarks and translation bar stay off the screen the room
+// sees. Only Chrome's family has app windows; name picks which, and "" or a
+// browser without them takes the first installed.
+func Present(name, url, profile string) error {
+	name = strings.ToLower(strings.TrimSpace(name))
+	order := chromium
+	for _, c := range chromium {
+		if c == name {
+			order = append([]string{name}, chromium...)
+		}
+	}
+	args := []string{
+		"--user-data-dir=" + profile, "--app=" + url, "--start-maximized",
+		"--no-first-run", "--no-default-browser-check", "--disable-extensions",
+		"--disable-notifications", "--disable-sync", "--disable-features=Translate,MediaRouter",
+		"--password-store=basic",
+	}
+	if runtime.GOOS == "darwin" {
+		for _, n := range order {
+			if app := macApps[n]; app != "" {
+				// -n: a new instance, or the profile flag is ignored by the
+				// one already running.
+				if err := run.Start("open", append([]string{"-na", app, "--args"}, args...)...); err == nil {
+					return nil
+				}
+			}
+		}
+		return fmt.Errorf("--present needs Chrome, Chromium, Vivaldi, Brave or Edge")
+	}
+	for _, n := range order {
+		for _, b := range browsers[n] {
+			if run.Look(b) != "" {
+				return run.Start(b, args...)
+			}
+		}
+	}
+	return fmt.Errorf("--present needs Chrome, Chromium, Vivaldi, Brave or Edge, and none is installed; open %s yourself", url)
+}

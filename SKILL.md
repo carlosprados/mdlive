@@ -24,6 +24,7 @@ mdlive build charla.md --slides-pdf     # also charla.pdf: the slides, a page pe
 mdlive serve report.md --browser vivaldi  # live: rebuilt and reloaded on save
 mdlive serve charla.md --share            # a talk the room follows on its phones
 mdlive serve informes/                    # every .md under it, from one index
+mdlive serve charla.md --present          # a clean app window, already presenting
 mdlive example                          # worked pages: informe, datos, arquitectura, superficie
 mdlive example informe ./out            # write one and its data/ to start from
 mdlive doctor                           # what is missing and how to install it
