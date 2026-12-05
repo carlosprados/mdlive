@@ -382,3 +382,70 @@ func firstLine(s string) string {
 	}
 	return s
 }
+
+// Slides is every screen the page shows presented, as JPEG at twice
+// 1280 × 720: each slide with every step shown, a page at a time, in the
+// dark theme the page opens in.
+func Slides(br *browser.Browser, pageURL string) ([][]byte, error) {
+	page, _, err := br.Visit(pageURL, SlideW, SlideH)
+	if err != nil {
+		return nil, fmt.Errorf("slides: %w", err)
+	}
+	defer page.Close()
+	var ok bool
+	if err := page.Eval(script, &ok, 10*time.Second); err != nil {
+		return nil, fmt.Errorf("slides: %w", err)
+	}
+	if err := page.ResizeScaled(SlideW, SlideH, 2); err != nil {
+		return nil, err
+	}
+	// The check left the light theme chosen, and the page remembers it.
+	var dark, toggled bool
+	if err := page.Eval("__mdliveCheck.dark()", &dark, 5*time.Second); err == nil && !dark {
+		if err := page.Eval("__mdliveCheck.toggle()", &toggled, 5*time.Second); err != nil {
+			return nil, err
+		}
+		if err := waitReady(page); err != nil {
+			return nil, err
+		}
+	}
+	var n int
+	if err := page.Eval("window.__mdlivePresent ? __mdlivePresent.count() : 0", &n, 5*time.Second); err != nil {
+		return nil, err
+	}
+	if n == 0 {
+		return nil, fmt.Errorf("the page has no slides to print")
+	}
+	var shots [][]byte
+	for i := 0; i < n; i++ {
+		var shown, settled bool
+		if err := page.Eval(fmt.Sprintf("__mdlivePresent.show(%d)", i), &shown, 5*time.Second); err != nil {
+			return nil, err
+		}
+		if err := page.Eval("__mdliveCheck.settle()", &settled, 5*time.Second); err != nil {
+			return nil, err
+		}
+		if err := waitReady(page); err != nil {
+			return nil, fmt.Errorf("slide %d: the charts did not redraw in 15 s: %w", i+1, err)
+		}
+		var f fitting
+		if err := page.Eval("__mdlivePresent.fit()", &f, 5*time.Second); err != nil {
+			return nil, err
+		}
+		for j := 0; j < max(1, f.Pages); j++ {
+			if err := page.Eval(fmt.Sprintf("__mdlivePresent.page(%d)", j), &shown, 5*time.Second); err != nil {
+				return nil, err
+			}
+			// Two frames: the scroll and the sticky header painted.
+			if err := page.Eval("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))", &settled, 5*time.Second); err != nil {
+				return nil, err
+			}
+			shot, err := page.Screenshot(80)
+			if err != nil {
+				return nil, err
+			}
+			shots = append(shots, shot)
+		}
+	}
+	return shots, nil
+}

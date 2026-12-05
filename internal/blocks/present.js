@@ -907,7 +907,15 @@
       f.pages = pages.length;
       return f;
     },
-    exit: function () { exit(); return true; }
+    exit: function () { exit(); return true; },
+    // For the slides' PDF: the j-th page of the slide shown, without the
+    // marks and counters that only make sense on a live screen.
+    page: function (j) {
+      document.body.classList.add("mdlive-capture");
+      main.scrollTop = pages[Math.max(0, Math.min(pages.length - 1, j))];
+      more();
+      return true;
+    }
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
@@ -960,6 +968,8 @@ body.mdlive-present main.mdlive-cover, body.mdlive-present main.mdlive-first {
 }
 .mdlive-present-more { display: none; }
 .mdlive-present-tail { display: none; }
+body.mdlive-capture .mdlive-present-more, body.mdlive-capture .mdlive-present-count,
+body.mdlive-capture .mdlive-present-bar, body.mdlive-capture .mdlive-present-button { display: none !important; }
 body.mdlive-present .mdlive-present-tail { display: block; }
 /* A slide's own background (backdrop in the script). */
 body.mdlive-present main.mdlive-bg { background: var(--mdlive-bg-color, var(--bs-body-bg)); }
