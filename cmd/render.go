@@ -23,6 +23,7 @@ import (
 	"github.com/carlosprados/mdlive/internal/quarto"
 	"github.com/carlosprados/mdlive/internal/serve"
 	"github.com/carlosprados/mdlive/internal/site"
+	"github.com/carlosprados/mdlive/internal/sitetheme"
 	"github.com/carlosprados/mdlive/internal/theme"
 )
 
@@ -58,6 +59,23 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 	}
 	if err != nil {
 		return "", dirs, err
+	}
+	var header, footer, css string
+	if g.theme != "" {
+		// Watched before it is read: the fix to a theme that stops is a
+		// save in its folder.
+		dirs = append(dirs, abs(expand(g.theme)))
+		t, err := sitetheme.Load(expand(g.theme))
+		if err != nil {
+			return "", dirs, err
+		}
+		b = t.Apply(b)
+		if err := t.Check(b); err != nil {
+			return "", dirs, err
+		}
+		if header, footer, css, err = t.Parts(page.Meta); err != nil {
+			return "", dirs, err
+		}
 	}
 	br := browser.New() // started only if a block needs it
 	defer br.Close()
@@ -95,6 +113,8 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 		}
 		o.AfterBody = cfg + blocks.ChartScript + o.AfterBody
 	}
+	// The theme's footer below the page, its CSS after all of mdlive's.
+	o.BeforeBody, o.AfterBody = header, footer+o.AfterBody+css
 	p, err := quarto.Render(o)
 	if err != nil {
 		return "", dirs, err

@@ -41,11 +41,15 @@ type Brand struct {
 	Ground string
 	// DarkLogo is slides.logo, absolute: the mark made for Ground.
 	DarkLogo string
+	// OwnLight and OwnDark are a site theme's colours (package sitetheme),
+	// never the bundle's: a bundle is mdbrand's and has no such key.
+	OwnLight, OwnDark theme.Own
 }
 
 // Colours is what the palettes are derived from.
 func (b Brand) Colours() theme.Brand {
-	return theme.Brand{Primary: b.Primary, Text: b.Text, Rule: b.Rule, Link: b.Link, Accent: b.Accent, Ground: b.Ground}
+	return theme.Brand{Primary: b.Primary, Text: b.Text, Rule: b.Rule, Link: b.Link, Accent: b.Accent, Ground: b.Ground,
+		OwnLight: b.OwnLight, OwnDark: b.OwnDark}
 }
 
 // None is the built-in brand, for a page with no bundle.

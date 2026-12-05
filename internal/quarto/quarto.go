@@ -46,6 +46,9 @@ type Options struct {
 	Work  string // an empty directory, owned by the caller
 	// AfterBody is HTML appended to the page, for serve's reload script.
 	AfterBody string
+	// BeforeBody is HTML at the top of the page, above the logo: a site
+	// theme's header.
+	BeforeBody string
 	// Libraries are vendored scripts the page loads (see package assets),
 	// only those its blocks need: the chart stack alone is 830 KB.
 	Libraries []string
@@ -73,16 +76,17 @@ func Render(o Options) (string, error) {
 			return "", err
 		}
 	}
-	// slides.logo is drawn for the brand's own dark: only on that ground.
+	// slides.logo is drawn for the brand's own dark: only on that ground,
+	// or on the dark a site theme sets in its place.
 	darkLogo := ""
-	if o.Brand.Ground != "" && dark.Background == o.Brand.Ground {
+	if o.Brand.Ground != "" && dark.Background == o.Brand.Ground || o.Brand.OwnDark.Ground != "" {
 		darkLogo = o.Brand.DarkLogo
 	}
 	logoTag, err := logoHTML(o.Brand.Logo, darkLogo, dark.Background)
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(o.Work, "before-body.html"), []byte(logoTag), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(o.Work, "before-body.html"), []byte(o.BeforeBody+logoTag), 0o644); err != nil {
 		return "", err
 	}
 	if o.AfterBody != "" {
@@ -98,7 +102,7 @@ func Render(o Options) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	head := about + "<style>\n" + faces + accents(light, dark) + "</style>\n"
+	head := about + "<style>\n" + faces + accents(light, dark) + ownRules(o.Brand) + "</style>\n"
 	if len(o.Libraries) > 0 {
 		tags, err := assets.Write(o.Work, o.Libraries)
 		if err != nil {
@@ -217,11 +221,6 @@ func brandFile(b brand.Brand, p theme.Palette, logo string) map[string]any {
 			faces = append(faces, map[string]any{"family": f, "source": "system"})
 		}
 	}
-	codeBg := "#F1F3F4"
-	if p.Background != theme.LightGround {
-		// A step off the ground, whichever ground the brand's is.
-		codeBg = theme.Mix(p.Background, "#FFFFFF", 0.935)
-	}
 	out := map[string]any{
 		"meta": map[string]any{"name": first(b.DisplayName, b.Name)},
 		"color": map[string]any{
@@ -233,18 +232,18 @@ func brandFile(b brand.Brand, p theme.Palette, logo string) map[string]any {
 		"typography": map[string]any{
 			"fonts":     faces,
 			"base":      b.Body,
-			"headings":  map[string]any{"family": b.Display, "weight": 500},
+			"headings":  map[string]any{"family": b.Display, "weight": 500, "color": p.Heading},
 			"monospace": b.Mono,
 			"link":      map[string]any{"color": p.Link},
 			// Quarto's inline code took a light box in the dark theme too.
 			"monospace-inline": map[string]any{
-				"color":            theme.Reach(p.Foreground, codeBg, theme.Text),
-				"background-color": codeBg,
+				"color":            p.Code,
+				"background-color": p.Surface,
 			},
 			// And code blocks a light grey box under pale words: 1.6:1.
 			"monospace-block": map[string]any{
-				"color":            theme.Reach(p.Foreground, codeBg, theme.Text),
-				"background-color": codeBg,
+				"color":            theme.Reach(p.Foreground, p.Surface, theme.Text),
+				"background-color": p.Surface,
 			},
 		},
 	}
@@ -267,11 +266,13 @@ func accents(light, dark theme.Palette) string {
 		if theme.Contrast(p.Primary, p.Background) >= theme.Text {
 			words = p.Primary
 		}
-		// Quarto greys secondary words (the contents, the title block's
-		// labels) to 2:1 on white; a quieter grey that still reads.
-		muted := theme.Reach(theme.Mix(p.Foreground, p.Background, 0.75), p.Background, theme.Text)
-		return fmt.Sprintf("--mdlive-brand: %s; --mdlive-brand-rule: %s; --mdlive-muted: %s;",
-			words, theme.Reach(p.Primary, p.Background, theme.Graphics), muted)
+		// The custom properties a site theme's site.css may use: they hold
+		// the colour of the scheme on screen.
+		return fmt.Sprintf("--mdlive-brand: %s; --mdlive-brand-rule: %s; --mdlive-muted: %s; --mdlive-quote: %s; "+
+			"--mdlive-ground: %s; --mdlive-text: %s; --mdlive-heading: %s; --mdlive-link: %s; --mdlive-accent: %s; "+
+			"--mdlive-code: %s; --mdlive-surface: %s; --mdlive-rule: %s;",
+			words, theme.Reach(p.Primary, p.Background, theme.Graphics), p.Muted, p.Quote,
+			p.Background, p.Foreground, p.Heading, p.Link, p.Accent, p.Code, p.Surface, p.PageRule)
 	}
 	return fmt.Sprintf(`:root, body.quarto-light { %s }
 body.quarto-dark { %s }
@@ -291,9 +292,22 @@ main h2, #title-block-header { border-bottom-color: var(--mdlive-brand-rule); }
 body #title-block-header.quarto-title-block.default .quarto-title-meta-heading { color: var(--mdlive-muted); opacity: 1; }
 /* Quarto greys a quote from its own secondary colour, blind to the brand's
    ground: on carlos-blog's dark it read at 3.6:1, beside a bar near white. */
-.blockquote, blockquote { color: var(--mdlive-muted); border-left-color: var(--mdlive-brand-rule); }
+.blockquote, blockquote { color: var(--mdlive-quote); border-left-color: var(--mdlive-brand-rule); }
 .mdlive-table { overflow-x: auto; }
 `, vars(light), vars(dark))
+}
+
+// ownRules draws the page's lines in a site theme's rule, in the schemes
+// where it sets one; elsewhere they stay Quarto's, a quieter grey than the
+// brand's rule at full.
+func ownRules(b brand.Brand) string {
+	var out string
+	for _, s := range []struct{ body, rule string }{{"body.quarto-light", b.OwnLight.Rule}, {"body.quarto-dark", b.OwnDark.Rule}} {
+		if s.rule != "" {
+			out += fmt.Sprintf("%[1]s hr { border-color: %[2]s; opacity: 1; }\n%[1]s .table > :not(caption) > * > * { border-bottom-color: %[2]s; }\n", s.body, s.rule)
+		}
+	}
+	return out
 }
 
 // pageFaces are the weights the page sets: body regular and semibold with

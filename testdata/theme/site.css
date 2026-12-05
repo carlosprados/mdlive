@@ -1,0 +1,15 @@
+/* The site's CSS, on mdlive's custom properties: each holds the colour of
+   the scheme on screen, so one rule serves dark and light. */
+.site-bar {
+  display: flex; gap: 1rem; align-items: baseline; flex-wrap: wrap;
+  padding: .6rem 16px; border-bottom: 1px solid var(--mdlive-rule);
+  background: var(--mdlive-surface); font-size: .9rem;
+}
+.site-back { color: var(--mdlive-link); text-decoration: none; }
+.site-title { color: var(--mdlive-muted); }
+.site-foot {
+  display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem;
+  max-width: 52rem; margin: 3rem auto 2rem; padding: 1rem 16px 0;
+  border-top: 1px solid var(--mdlive-rule); color: var(--mdlive-muted); font-size: .9rem;
+}
+.site-foot a { color: var(--mdlive-link); }

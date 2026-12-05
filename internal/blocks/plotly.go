@@ -13,6 +13,7 @@ import (
 
 	"github.com/carlosprados/mdlive/internal/brand"
 	"github.com/carlosprados/mdlive/internal/data"
+	"github.com/carlosprados/mdlive/internal/near"
 	"github.com/carlosprados/mdlive/internal/theme"
 )
 
@@ -191,8 +192,8 @@ func (r *Result) fillTrace(tr map[string]any, src, typ, name string) error {
 				return "", false, nil // a colour for every point, as Plotly reads it
 			}
 			msg := fmt.Sprintf("%s: %s: %q is not a field of %s.", name, k, f, src)
-			if near := closest(f, known); near != "" {
-				msg = strings.TrimSuffix(msg, ".") + fmt.Sprintf(" — did you mean %q?", near)
+			if n := near.Closest(f, known); n != "" {
+				msg = strings.TrimSuffix(msg, ".") + fmt.Sprintf(" — did you mean %q?", n)
 			}
 			return "", false, fmt.Errorf("%s Its fields: %s", msg, strings.Join(known, ", "))
 		}

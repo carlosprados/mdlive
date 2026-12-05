@@ -57,6 +57,12 @@ mdlive is built for AI agents first: `SKILL.md` is embedded in the binary and
   back. The Content-Security-Policy it needs is in SKILL.md. With `--site`,
   several pages share their libraries: each drops from 3 MB to ~40 KB, and
   the shared files are named by their content, so a rebuild changes nothing.
+- **A site's own look.** `--theme <dir>` dresses every page of a site the
+  same way: its colours for each scheme, its CSS, a header and a footer
+  with the page's title and front matter filled in. The folder lives with
+  the site. Its colours are measured before the build and the page is
+  checked in both themes with the theme on; `testdata/theme` is a worked
+  one.
 - **What must not go out, stops.** A client's name, a lab's real data, an
   internal key: lists in the configuration, per brand, and in the source.
   The source, its data and every word of the built page are searched.

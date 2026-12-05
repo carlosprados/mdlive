@@ -22,6 +22,7 @@ var Version = "dev"
 type global struct {
 	brandsDir string
 	brand     string
+	theme     string
 }
 
 var g global
@@ -45,6 +46,7 @@ opened from disk with no network.
   mdlive build report.md            report.html, self-contained, to send
   mdlive serve report.md            served on this machine, rebuilt on save
   mdlive serve report.md --browser vivaldi
+  mdlive build post.md --theme ../theme   dressed in a site theme
   mdlive example                    worked examples to start a page from
   mdlive doctor                     what it needs, and how to install it
   mdlive skill install              teach an AI agent to drive mdlive
@@ -59,6 +61,7 @@ fonts.office, and ignores the keys only mdbrand uses.`,
 	}
 	c.PersistentFlags().StringVar(&g.brandsDir, "brands-dir", "", "directory holding brand bundles (env MDLIVE_BRANDS_DIR; default: mdlive's, else mdbrand's configuration)")
 	c.PersistentFlags().StringVar(&g.brand, "brand", "", "brand bundle, or none; overrides the front matter")
+	c.PersistentFlags().StringVar(&g.theme, "theme", "", "site theme folder: theme.yaml colours, site.css, header.html, footer.html (see the skill)")
 	c.AddCommand(buildCmd(), serveCmd(), siteCmd(), exampleCmd(), doctorCmd(), skillCmd())
 	return c
 }
