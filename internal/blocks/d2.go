@@ -25,6 +25,8 @@ const ColumnPx = 800
 const MinLabelPx = 11.0
 
 var (
+	// d2GroundRe is the diagram's ground: the first rect of its svg.
+	d2GroundRe = regexp.MustCompile(`(<svg class="d2-[0-9]+ d2-svg"[^>]*>\s*<rect [^>]*class=" fill-N7")`)
 	svgSizeRe  = regexp.MustCompile(`<svg class="d2-[0-9]+(?:-dark)? d2-svg" width="([0-9.]+)" height="([0-9.]+)"`)
 	fontSizeRe = regexp.MustCompile(`font-size:([0-9.]+)px`)
 	// The author who sets a theme takes the decision back.
@@ -136,6 +138,9 @@ func (r *Result) diagram(src []byte, dir string, b block) (string, error) {
 		}
 		if !authorThemeRe.MatchString(string(src)) {
 			svg = recolour(svg, d2Shades(p, linkOf(r.Brand, p)))
+			// Its ground is the page's: drawn, it only hid what the page
+			// paints beneath (a site theme's grid) in a box.
+			svg = d2GroundRe.ReplaceAllString(svg, `$1 fill-opacity="0"`)
 		}
 		// d2 names an SVG's classes after its source, the same for both
 		// renders, and an inline SVG's stylesheet reaches the whole page:
