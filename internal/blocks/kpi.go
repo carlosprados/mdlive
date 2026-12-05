@@ -226,7 +226,9 @@ func (r *Result) kpiValue(v any) (any, *int, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		if n, ok := parseNumber(got.Text, r.lang); ok {
+		// Quoted in the data ("2021", a year), it is text: printed as
+		// written, as in the prose and the tables, not as 2,021.
+		if n, ok := parseNumber(got.Text, r.lang); ok && got.Unquoted {
 			return n, places(got.Text), nil
 		}
 		return got.Text, nil, nil
