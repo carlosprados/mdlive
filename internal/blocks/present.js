@@ -460,7 +460,7 @@
   }
   function share() {
     if (!leading || !window.__mdliveServed) return;
-    fetch("/_mdlive/follow", { method: "POST", headers: { "Content-Type": "application/json" },
+    fetch("_mdlive/follow", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ on: on, slide: at, step: step }) }).then(function (r) {
       if (r.status === 403 || r.status === 404) leading = false; // not ours to lead
     }, function () { /* the server went: serve was stopped */ });

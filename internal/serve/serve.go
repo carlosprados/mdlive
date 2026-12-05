@@ -34,7 +34,8 @@ const ReloadScript = `<script>
   // A page served by mdlive leads its followers; the same page on a static
   // host must not post its every slide to a server that is not there.
   window.__mdliveServed = true;
-  const es = new EventSource("/_mdlive/events");
+  // Relative: under serve dir/ the page sits at /<path>.md/.
+  const es = new EventSource("_mdlive/events");
   es.addEventListener("reload", () => location.reload());
   // The server restarted (same port, see Ports): the page it serves now
   // may differ from this one, so a tab left open takes it on reconnecting.
@@ -111,11 +112,16 @@ func New(build Build, source string, logf func(string, ...any)) (*Server, []stri
 
 // Listen binds addr ("127.0.0.1:0" picks a free port) and returns the URL.
 func (s *Server) Listen(ctx context.Context, addr string) (string, error) {
+	return ListenHandler(ctx, s, addr)
+}
+
+// ListenHandler serves h on addr until ctx ends, and returns the URL.
+func ListenHandler(ctx context.Context, h http.Handler, addr string) (string, error) {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return "", err
 	}
-	srv := &http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shut, cancel := context.WithTimeout(context.Background(), 2*time.Second)
