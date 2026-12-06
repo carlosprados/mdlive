@@ -37,6 +37,9 @@ func TestHeadMeta(t *testing.T) {
 		`<meta property="og:locale" content="es_ES">`,
 		`<meta name="robots" content="noindex">`,
 		`<link rel="icon" href="data:image/svg+xml;base64,PHN2Zy8+">`,
+		// Without data-external, embed-resources fetched the address and
+		// put the published page inside this one.
+		`<link rel="canonical" href="https://www.example.org/live/flota/" data-external="1">`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %s in\n%s", want, got)
