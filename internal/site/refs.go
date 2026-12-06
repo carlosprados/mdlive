@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	refRe    = regexp.MustCompile(`(?i)\b(?:src|href)\s*=\s*["']([^"']+)["']`)
+	refRe    = regexp.MustCompile(`(?i)\b(?:src|href|data-background-image)\s*=\s*["']([^"']+)["']`)
 	cssURLRe = regexp.MustCompile(`url\(\s*["']?([^"')]+)["']?\s*\)`)
 )
 

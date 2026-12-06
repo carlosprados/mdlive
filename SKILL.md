@@ -103,8 +103,8 @@ Texto, listas, tablas Markdown, imágenes relativas al fichero, código.
   Content-Security-Policy must allow `script-src 'unsafe-inline'
   'unsafe-eval' data:`, `style-src 'unsafe-inline' data:` and
   `font-src data:` on the page's path.
-- For a site with several pages, `--site` splits the libraries out, shared
-  by every page and cached by the browser for good (a page drops from 3 MB
+- For a site with several pages, `--site` splits the libraries, faces and
+  pictures (the logo, a slide's background) out, shared by every page and cached by the browser for good (a page drops from 3 MB
   to ~40 KB). The page must be under the directory; `--base` is where the
   site serves `<dir>/_mdlive/`. The page is checked as the site serves it:
 
@@ -121,7 +121,7 @@ Texto, listas, tablas Markdown, imágenes relativas al fichero, código.
   Its CSP: `script-src 'self' 'unsafe-inline' 'unsafe-eval'`, `style-src
   'self' 'unsafe-inline'` (libraries set styles at run time), `font-src
   'self' data:` (Quarto's heading-anchor icon), `img-src 'self' data:`
-  (logos, pictures and favicons beside the source stay inside the page).
+  (a favicon beside the source, and small icons, stay inside the page).
 - A site dresses every page the same way with a theme: a folder, kept with
   the site (never in mdlive), given with `--theme <dir>` on build and serve.
   The brand still gives the logo and the faces; the page is still dark with

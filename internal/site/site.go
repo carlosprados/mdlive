@@ -1,7 +1,8 @@
 // Package site splits a self-contained page into the page and the libraries
 // it shares with the other pages of a site, and keeps that directory.
 //
-// A page to send carries its scripts, styles and faces inside, 2–3 MB each.
+// A page to send carries its scripts, styles, faces and pictures inside,
+// 2–3 MB each.
 // On a site every page would download the same Vega and the same faces
 // again; split out under names taken from their content, they are fetched
 // once and cached for good, and pages built by different versions of mdlive
@@ -27,11 +28,16 @@ const Dir = "_mdlive"
 const minInline = 4096
 
 var (
-	tagRe = regexp.MustCompile(`(?is)<!--.*?-->|<script\b([^>]*)>(.*?)</script\s*>|<style\b([^>]*)>(.*?)</style\s*>|<link\b([^>]*)>|<svg\b[^>]*>|</svg\s*>`)
+	tagRe = regexp.MustCompile(`(?is)<!--.*?-->|<script\b([^>]*)>(.*?)</script\s*>|<style\b([^>]*)>(.*?)</style\s*>|<link\b([^>]*)>|<svg\b[^>]*>|</svg\s*>|<(?:img|section|div|h[1-6])\b([^>]*\bdata:image/[^>]*)>`)
 	// attrRe reads one attribute; pandoc quotes every value.
-	attrRe   = regexp.MustCompile(`(?is)([a-z][a-z0-9:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?`)
-	fontRe   = regexp.MustCompile(`(?i)url\(\s*(["']?)(data:(?:font/[a-z0-9.+-]+|application/(?:font-woff2?|x-font-[a-z]+|font-sfnt|vnd\.ms-fontobject))[^"')]*)(["']?)\s*\)`)
-	sharedRe = regexp.MustCompile(`^[0-9a-f]{16}\.(?:js|css|woff2|woff|ttf|otf|eot)$`)
+	tagNameRe = regexp.MustCompile(`^<[A-Za-z][A-Za-z0-9]*`)
+	attrRe    = regexp.MustCompile(`(?is)([a-z][a-z0-9:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?`)
+	fontRe    = regexp.MustCompile(`(?i)url\(\s*(["']?)(data:(?:font/[a-z0-9.+-]+|application/(?:font-woff2?|x-font-[a-z]+|font-sfnt|vnd\.ms-fontobject))[^"')]*)(["']?)\s*\)`)
+	sharedRe  = regexp.MustCompile(`^[0-9a-f]{16}\.(?:js|css|woff2|woff|ttf|otf|eot|jpg|png|gif|webp|avif|svg)$`)
+	// pictureExt names a picture by its type; one of another type (a TIFF
+	// no browser shows) stays inside.
+	pictureExt = map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif",
+		"image/webp": ".webp", "image/avif": ".avif", "image/svg+xml": ".svg"}
 )
 
 // Split returns page with its libraries taken out, referenced at base (a path
@@ -81,6 +87,33 @@ func Split(page []byte, base string) ([]byte, map[string][]byte, error) {
 			}
 			attrs.set("src", base+put(body, ".js"))
 			return []byte("<script" + attrs.String() + "></script>")
+		case m[6] != nil:
+			// A picture, the logo or a slide's background (300 KB of JPEG
+			// in base64, twice: on the section and on its heading). Inside
+			// an inline SVG it stays: it belongs to the drawing.
+			if inSVG > 0 {
+				return tag
+			}
+			attrs := attributes(string(m[6]))
+			for _, n := range []string{"src", "data-background-image"} {
+				v := attrs.get(n)
+				if !strings.HasPrefix(v, "data:image/") {
+					continue
+				}
+				mime := strings.ToLower(strings.SplitN(strings.SplitN(strings.TrimPrefix(v, "data:"), ";", 2)[0], ",", 2)[0])
+				ext, ok := pictureExt[mime]
+				if !ok {
+					continue
+				}
+				raw, err := decode(v)
+				if err != nil {
+					failed = fmt.Errorf("a picture's data: URI: %w", err)
+					return tag
+				}
+				attrs.set(n, base+put(raw, ext))
+			}
+			name := strings.ToLower(string(tagNameRe.Find(tag)))
+			return []byte(name + attrs.String() + ">")
 		case bytes.HasPrefix(bytes.ToLower(tag), []byte("<style")):
 			attrs, body := attributes(string(m[3])), m[4]
 			if inSVG > 0 || len(bytes.TrimSpace(body)) < minInline {

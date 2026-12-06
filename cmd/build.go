@@ -28,7 +28,8 @@ with a switch to light that the reader's browser remembers.
   mdlive build report.md --brand none
   mdlive build charla.md --slides-pdf   # also charla.pdf: a page per screen
 
-For a site, --site writes the page with its libraries split out into
+For a site, --site writes the page with its libraries, faces and pictures
+(the logo, a slide's background) split out into
 <dir>/_mdlive/, named by their content, so every page of the site shares
 them and a browser caches them for good; --base is where the site serves
 that directory. The page must be under <dir>, and is checked as served.
