@@ -18,8 +18,18 @@
     el.mdliveNarrow = narrow;
     if (!layout.template) layout.template = cfg[dark() ? "dark" : "light"];
     if (!layout.separators) layout.separators = cfg.separators;
+    // The box is the figure's height: resize fits the plot to its box, and
+    // a box held at 480 px drew a scene asked for at 260 at 480, so a slide
+    // with a line above it ran off the screen and no height could fix it.
     // A slide with room left grows the figure (see present.js).
-    if (fig.mdliveBase && fig.dataset.mdliveGrow) layout.height = fig.mdliveBase + (+fig.dataset.mdliveGrow);
+    fig.mdliveBase = fig.mdliveBase || layout.height;
+    layout.height = height(fig);
+    el.style.height = layout.height + "px";
+    // The width too is ours, the box's: a relayout wrote the slide's 1120
+    // into the layout, and back on the page the plot kept it, wider than
+    // the column, with the page scrolling sideways. Hidden, Plotly sizes it
+    // and watch draws it anew once shown.
+    layout.width = el.clientWidth || undefined;
     if (narrow) {
       layout.margin = Object.assign({ l: 0, r: 0, t: 10, b: 0 }, layout.margin);
       spec.data.forEach(function (t) {
@@ -52,8 +62,6 @@
       // Without WebGL Plotly writes a notice in place of the plot and
       // resolves anyway.
       if (!el.querySelector("canvas")) throw new Error("no WebGL: this browser cannot draw 3D");
-      // react keeps the width it drew at before; the box may have changed.
-      return Plotly.Plots.resize(el);
     }).then(function () {
       if (!el.mdliveListening) {
         el.mdliveListening = true;
@@ -65,7 +73,6 @@
         el.mdliveWatched = true;
         watch(fig, el);
       }
-      if (!fig.mdliveBase) fig.mdliveBase = el._fullLayout.height;
       fig.dataset.mdliveDrawn = "1";
     }).catch(function (e) {
       fig.dataset.mdliveError = String(e);
@@ -87,14 +94,16 @@
       // not measure its labels and left the colour bar's out: draw anew.
       if (was === 0 || (width < NARROW) !== el.mdliveNarrow) { drawOne(fig, true); return; }
       fig.dataset.mdliveDrawn = "";
-      Plotly.Plots.resize(el).then(function () { fig.dataset.mdliveDrawn = "1"; });
+      Plotly.relayout(el, { width: width }).then(function () { fig.dataset.mdliveDrawn = "1"; });
     }).observe(el);
   }
 
+  function height(fig) { return fig.mdliveBase + (+fig.dataset.mdliveGrow || 0); }
   function grow(fig) {
     var el = fig.querySelector(".mdlive-view");
     if (!fig.mdliveBase || !el._fullLayout) return;
-    Plotly.relayout(el, { height: fig.mdliveBase + (+fig.dataset.mdliveGrow || 0) });
+    el.style.height = height(fig) + "px";
+    Plotly.relayout(el, { height: height(fig), width: el.clientWidth || undefined });
   }
 
   function draw() {
@@ -118,6 +127,6 @@
 </script>
 <style>
 .mdlive-plot { margin: 1.5rem 0; }
-.mdlive-plot .mdlive-view { width: 100%; min-height: 480px; }
+.mdlive-plot .mdlive-view { width: 100%; }
 .mdlive-plot figcaption { margin-top: .5rem; font-size: .9em; }
 </style>

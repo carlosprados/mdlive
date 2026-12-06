@@ -91,9 +91,13 @@ func (r *Result) plot(raw []byte, isYAML bool, b block) (string, error) {
 		layout["uirevision"] = "mdlive"
 	}
 	// 480 px holds a whole scene in the column; the page's script draws the
-	// camera back far enough for it to fit at the box's width.
+	// camera back far enough for it to fit at the box's width. A height the
+	// author did not set is ours, and a slide may take some back (fit): a
+	// scene turns, and reads smaller than a chart's labels do.
+	fit := ""
 	if _, ok := layout["height"]; !ok {
 		layout["height"] = 480
+		fit = " data-mdlive-fit"
 	}
 	spec["layout"] = layout
 	config, _ := spec["config"].(map[string]any)
@@ -107,7 +111,7 @@ func (r *Result) plot(raw []byte, isYAML bool, b block) (string, error) {
 	js = bytes.ReplaceAll(js, []byte("`"), []byte(`\u0060`))
 	var f strings.Builder
 	f.WriteString("\n```{=html}\n")
-	fmt.Fprintf(&f, "<figure class=\"mdlive-plot\" data-mdlive-block=\"plotly\" data-mdlive-name=\"%s\">\n", html.EscapeString(b.String()))
+	fmt.Fprintf(&f, "<figure class=\"mdlive-plot\" data-mdlive-block=\"plotly\" data-mdlive-name=\"%s\"%s>\n", html.EscapeString(b.String()), fit)
 	f.WriteString("<div class=\"mdlive-view\"></div>\n")
 	if b.caption != "" {
 		fmt.Fprintf(&f, "<figcaption>%s</figcaption>\n", html.EscapeString(b.caption))

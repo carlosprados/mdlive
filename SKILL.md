@@ -575,7 +575,9 @@ layout:
   Numbers use the page's decimal mark. Colour scales stay Plotly's (Viridis
   and the like), which read in both themes.
 - Leave `width` out: the plot follows its column. Under 600 px its colour bars
-  go under the scene. The default height is 480 px.
+  go under the scene. `layout.height` is the plot's height on the page; left
+  out, it is 480 px, and on a slide it gives back down to 320 px before the
+  text shrinks, so a line above the scene still fits.
 
 ## Diagrams: D2
 
