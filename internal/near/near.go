@@ -5,7 +5,7 @@ package near
 func Closest(k string, known []string) string {
 	best, bestD, tie := "", 3, false
 	for _, c := range known {
-		switch d := distance(k, c); {
+		switch d := Distance(k, c); {
 		case d < bestD:
 			best, bestD, tie = c, d, false
 		case d == bestD:
@@ -18,7 +18,8 @@ func Closest(k string, known []string) string {
 	return best
 }
 
-func distance(a, b string) int {
+// Distance is the Levenshtein distance between a and b, in runes.
+func Distance(a, b string) int {
 	ra, rb := []rune(a), []rune(b)
 	prev := make([]int, len(rb)+1)
 	for j := range prev {

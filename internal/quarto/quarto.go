@@ -64,6 +64,10 @@ func Render(o Options) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	named := Named(o.Brand)
+	if err := WordClasses(string(o.Doc.Body), named, o.Doc.BodyLine); err != nil {
+		return "", fmt.Errorf("%s: %w", o.Doc.Path, err)
+	}
 	logo := ""
 	if o.Brand.Logo != "" {
 		logo = "logo" + filepath.Ext(o.Brand.Logo)
@@ -102,7 +106,7 @@ func Render(o Options) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	head := about + "<style>\n" + faces + accents(light, dark) + ownRules(o.Brand) + "</style>\n"
+	head := about + "<style>\n" + faces + accents(light, dark) + wordColours(named, light, dark) + ownRules(o.Brand) + "</style>\n"
 	if len(o.Libraries) > 0 {
 		tags, err := assets.Write(o.Work, o.Libraries)
 		if err != nil {
