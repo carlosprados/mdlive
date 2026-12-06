@@ -54,7 +54,10 @@
       if (!/^scene\d*$/.test(k)) return;
       var sc = layout[k] = Object.assign({}, layout[k]);
       if (shown && shown[k] && el.mdliveTurned) sc.camera = JSON.parse(JSON.stringify(shown[k].camera));
-      else if (!sc.camera) sc.camera = { eye: narrow ? { x: 2.4, y: 2.4, z: 1.7 } : { x: 1.6, y: 1.6, z: 1.1 } };
+      // On a phone the scene is also moved right: seen from this corner the
+      // z axis stands at its left edge, and its title fell past the box.
+      else if (!sc.camera) sc.camera = narrow ? { eye: { x: 2.4, y: 2.4, z: 1.7 }, center: { x: 0.12, y: -0.12, z: -0.1 } }
+        : { eye: { x: 1.6, y: 1.6, z: 1.1 } };
       // On a phone an axis drawn short (z of a surface, flattened to the
       // data's proportions) piled eight labels into 70 px, and the closer
       // camera put them past the box's left edge. Four marks at most, unless
