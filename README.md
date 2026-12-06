@@ -55,7 +55,7 @@ mdlive is built for AI agents first: `SKILL.md` is embedded in the binary and
   Graph, Twitter card) and its icon; the page names the mdlive that wrote
   it. Published on a static host it is still one file and posts nothing
   back. The Content-Security-Policy it needs is in SKILL.md. With `--site`,
-  several pages share their libraries: each drops from 3 MB to ~40 KB, and
+  several pages share their libraries, faces and pictures: each drops from 3 MB to ~40 KB, and
   the shared files are named by their content, so a rebuild changes nothing.
 - **A site's own look.** `--theme <dir>` dresses every page of a site the
   same way: its colours for each scheme, its CSS, a header and a footer

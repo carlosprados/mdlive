@@ -124,3 +124,46 @@ func firstName(files map[string][]byte) string {
 	}
 	return ""
 }
+
+// A slide's background stayed in every page as 300 KB of base64, twice; a
+// picture that belongs to an inline drawing, or one no browser shows by
+// type, stays where it is.
+func TestSplitPictures(t *testing.T) {
+	jpg := base64.StdEncoding.EncodeToString([]byte("JPEG"))
+	page := `<img class="mdlive-dark" src="data:image/svg+xml;base64,PHN2Zy8+" alt>
+<section id="t" data-background-image="data:image/jpeg;base64,` + jpg + `" data-background-opacity="0.3">
+<h2 data-background-image="data:image/jpeg;base64,` + jpg + `">T</h2>
+<svg><image href="data:image/png;base64,UE5H"/><img src="data:image/png;base64,UE5H"></svg>
+<img src="data:image/tiff;base64,VElGRg==">`
+	out, files, err := Split([]byte(page), "/live/_mdlive/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(out)
+	for _, want := range []string{
+		`<img class="mdlive-dark" src="/live/_mdlive/`,
+		`.svg" alt>`,
+		`<section id="t" data-background-image="/live/_mdlive/`,
+		`.jpg" data-background-opacity="0.3">`,
+		`<h2 data-background-image="/live/_mdlive/`,
+		`<svg><image href="data:image/png;base64,UE5H"/><img src="data:image/png;base64,UE5H"></svg>`,
+		`<img src="data:image/tiff;base64,VElGRg==">`,
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %s in\n%s", want, s)
+		}
+	}
+	// The logo and one JPEG, shared by the section and its heading.
+	if len(files) != 2 {
+		t.Errorf("want 2 files, got %v", len(files))
+	}
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, Dir), 0o755)
+	for n, raw := range files {
+		os.WriteFile(filepath.Join(dir, Dir, n), raw, 0o644)
+	}
+	os.WriteFile(filepath.Join(dir, "index.html"), out, 0o644)
+	if unused, err := Unused(dir); err != nil || len(unused) != 0 {
+		t.Errorf("a page's pictures counted as unused: %v, %v", unused, err)
+	}
+}
