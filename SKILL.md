@@ -210,6 +210,7 @@ Texto, listas, tablas Markdown, imágenes relativas al fichero, código.
 
   ```yaml
   mdlive: {forbid: [Acme]}      # in the source's front matter
+  mdbrand: {forbid: [Globex]}   # the PDF's list holds on the page too
   ```
 
   A plain entry is a word or phrase, whole and in any case. The source,

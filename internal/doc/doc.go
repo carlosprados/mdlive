@@ -30,8 +30,9 @@ type Doc struct {
 	// mdlive: mdbrand does not know the key.
 	Duration float64
 	// Forbid is mdlive.forbid as written: what this page must not name
-	// (see internal/forbid). Only under mdlive, for the same reason.
-	Forbid any
+	// (see internal/forbid). ForbidPDF is mdbrand.forbid: what the PDF of
+	// the same source must not name cannot reach its page either.
+	Forbid, ForbidPDF any
 	// BodyLine is the number of the body's first line in the file.
 	BodyLine int
 }
@@ -70,8 +71,12 @@ func Read(path string) (*Doc, error) {
 				}
 				d.Duration = min
 			}
-			if v, ok := m["forbid"]; ok && key == "mdlive" {
-				d.Forbid = v
+			if v, ok := m["forbid"]; ok {
+				if key == "mdlive" {
+					d.Forbid = v
+				} else {
+					d.ForbidPDF = v
+				}
 			}
 			if v, ok := m["data"]; ok {
 				roots, err := dataRoots(v)
