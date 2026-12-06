@@ -192,6 +192,13 @@ func page(o Options) ([]byte, error) {
 		}
 		delete(meta, "numbersections")
 	}
+	// Quarto writes canonical-url as a <link> that embed-resources fetches:
+	// the published page (809 KB of the last version of itself) came back
+	// inside the new one, and the build needed the network. headMeta writes
+	// it, marked external.
+	if _, ok := meta["canonical-url"].(string); ok {
+		delete(meta, "canonical-url")
+	}
 	// Quarto parses date and prints "Invalid Date" for anything that is not
 	// a date it knows ("29 de noviembre de 2026 (rev. 3)"), exit 0. Such a
 	// date is kept aside and put back by a filter that runs after Quarto's.

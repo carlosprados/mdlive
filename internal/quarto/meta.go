@@ -17,7 +17,7 @@ import (
 // a site came out with no preview on LinkedIn and asked for /favicon.ico.
 // The keys are the front matter's own, top level, where mdbrand reads them
 // as pandoc metadata and stops on none of them. Quarto itself already
-// writes description and canonical-url.
+// writes description.
 func headMeta(meta map[string]any, dir, generator string) (string, error) {
 	str := func(k string) (string, error) {
 		v, ok := meta[k]
@@ -93,6 +93,12 @@ func headMeta(meta map[string]any, dir, generator string) (string, error) {
 		return "", err
 	}
 	tag("name", "robots", robots)
+
+	// data-external: embed-resources fetched the address and put the page
+	// published there inside this one, as a data: URI.
+	if canon != "" {
+		fmt.Fprintf(&b, "<link rel=\"canonical\" href=\"%s\" data-external=\"1\">\n", html.EscapeString(canon))
+	}
 
 	icon, err := str("favicon")
 	if err != nil {
