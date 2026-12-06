@@ -171,8 +171,14 @@
     return h - grown().reduce(function (a, f) { return a + (+f.dataset.mdliveGrow || 0); }, 0);
   }
   function over() {
-    return natural() - H > 1 || main.scrollWidth - main.clientWidth > 1;
+    return natural() - slack() - H > 1 || main.scrollWidth - main.clientWidth > 1;
   }
+  // A 3D scene at the height mdlive gave it (data-mdlive-fit) gives back
+  // down to FIT on a slide before the text shrinks: a line above a scene at
+  // 480 ran the slide 12 px off the screen.
+  var FIT = 320;
+  function fitFloor(f) { return f.hasAttribute("data-mdlive-fit") && f.mdliveBase > FIT ? FIT - f.mdliveBase : 0; }
+  function slack() { return figures().reduce(function (a, f) { return a - fitFloor(f); }, 0); }
   // shrink sets the slide's text as large as fits, down to FLOOR. Steps not
   // yet shown keep their room, so the size holds for the whole slide; the
   // figures keep theirs, only the text gives way.
@@ -197,16 +203,20 @@
   function setGrow(f, px) {
     var was = +f.dataset.mdliveGrow || 0;
     if (Math.abs(px - was) < 4) return;
-    if (px > 0) f.dataset.mdliveGrow = Math.round(px); else delete f.dataset.mdliveGrow;
+    if (Math.round(px) !== 0) f.dataset.mdliveGrow = Math.round(px); else delete f.dataset.mdliveGrow;
     f.dispatchEvent(new Event("mdlive-grow"));
   }
   function grow() {
-    var fs = figures(), mine = on && slides[at].kind === "slide" && slides[at].size === SIZE;
+    var fs = figures(), mine = on && slides[at].kind === "slide";
     grown().forEach(function (f) { if (!mine || fs.indexOf(f) < 0) setGrow(f, 0); });
     if (!mine || !fs.length) return;
     // 8 px short of the bottom: a chart's own rounding must not overflow.
-    var room = H - 8 - natural();
-    fs.forEach(function (f) { setGrow(f, Math.max(0, room / fs.length)); });
+    // Text shrunk to fit leaves no room to grow into, only to give back.
+    var room = H - 8 - natural(), full = slides[at].size === SIZE;
+    fs.forEach(function (f) {
+      var px = full ? room / fs.length : Math.min(0, room / fs.length);
+      setGrow(f, Math.max(fitFloor(f), px));
+    });
   }
 
   // more marks a slide that goes on below the screen, even at FLOOR, and
