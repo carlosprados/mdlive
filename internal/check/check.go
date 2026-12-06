@@ -401,6 +401,34 @@ func firstLine(s string) string {
 // 1280 × 720: each slide with every step shown, a page at a time, in the
 // dark theme the page opens in.
 func Slides(br *browser.Browser, pageURL string) ([][]byte, error) {
+	frames, err := walk(br, pageURL, 2, false)
+	if err != nil {
+		return nil, err
+	}
+	shots := make([][]byte, len(frames))
+	for i, f := range frames {
+		shots[i] = f.JPEG
+	}
+	return shots, nil
+}
+
+// Frame is one screen of a talk as a click leaves it, for the video.
+type Frame struct {
+	JPEG  []byte
+	Slide int // 0-based
+}
+
+// Frames is the talk click by click, at 1920 × 1080 in the dark theme:
+// each step of each slide, and on its last step every page a long slide
+// takes.
+func Frames(br *browser.Browser, pageURL string) ([]Frame, error) {
+	return walk(br, pageURL, 1.5, true)
+}
+
+// walk shows the page presented at scale × 1280 × 720 and takes a screen of
+// every slide with every step shown, a page at a time; with steps, also one
+// of every step before the last.
+func walk(br *browser.Browser, pageURL string, scale float64, steps bool) ([]Frame, error) {
 	page, _, err := br.Visit(pageURL, SlideW, SlideH)
 	if err != nil {
 		return nil, fmt.Errorf("slides: %w", err)
@@ -410,7 +438,7 @@ func Slides(br *browser.Browser, pageURL string) ([][]byte, error) {
 	if err := page.Eval(script, &ok, 10*time.Second); err != nil {
 		return nil, fmt.Errorf("slides: %w", err)
 	}
-	if err := page.ResizeScaled(SlideW, SlideH, 2); err != nil {
+	if err := page.ResizeScaled(SlideW, SlideH, scale); err != nil {
 		return nil, err
 	}
 	// The check left the light theme chosen, and the page remembers it.
@@ -430,17 +458,55 @@ func Slides(br *browser.Browser, pageURL string) ([][]byte, error) {
 	if n == 0 {
 		return nil, fmt.Errorf("the page has no slides to print")
 	}
-	var shots [][]byte
+	var shown, settled bool
+	settle := func(i int) error {
+		if err := page.Eval("__mdliveCheck.settle()", &settled, 5*time.Second); err != nil {
+			return err
+		}
+		if err := waitReady(page); err != nil {
+			return fmt.Errorf("slide %d: the charts did not redraw in 15 s: %w", i+1, err)
+		}
+		return nil
+	}
+	shoot := func() ([]byte, error) {
+		// Two frames: the scroll and the sticky header painted.
+		if err := page.Eval("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))", &settled, 5*time.Second); err != nil {
+			return nil, err
+		}
+		return page.Screenshot(80)
+	}
+	if steps {
+		// No counter or step dots on a video: nobody clicks it.
+		if err := page.Eval(`document.body.classList.add("mdlive-capture"), true`, &shown, 5*time.Second); err != nil {
+			return nil, err
+		}
+	}
+	var out []Frame
 	for i := 0; i < n; i++ {
-		var shown, settled bool
+		if steps {
+			var k int
+			if err := page.Eval(fmt.Sprintf("__mdlivePresent.steps(%d)", i), &k, 5*time.Second); err != nil {
+				return nil, err
+			}
+			for j := 0; j < k; j++ {
+				if err := page.Eval(fmt.Sprintf("__mdlivePresent.step(%d, %d)", i, j), &shown, 5*time.Second); err != nil {
+					return nil, err
+				}
+				if err := settle(i); err != nil {
+					return nil, err
+				}
+				shot, err := shoot()
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, Frame{shot, i})
+			}
+		}
 		if err := page.Eval(fmt.Sprintf("__mdlivePresent.show(%d)", i), &shown, 5*time.Second); err != nil {
 			return nil, err
 		}
-		if err := page.Eval("__mdliveCheck.settle()", &settled, 5*time.Second); err != nil {
+		if err := settle(i); err != nil {
 			return nil, err
-		}
-		if err := waitReady(page); err != nil {
-			return nil, fmt.Errorf("slide %d: the charts did not redraw in 15 s: %w", i+1, err)
 		}
 		var f fitting
 		if err := page.Eval("__mdlivePresent.fit()", &f, 5*time.Second); err != nil {
@@ -450,16 +516,12 @@ func Slides(br *browser.Browser, pageURL string) ([][]byte, error) {
 			if err := page.Eval(fmt.Sprintf("__mdlivePresent.page(%d)", j), &shown, 5*time.Second); err != nil {
 				return nil, err
 			}
-			// Two frames: the scroll and the sticky header painted.
-			if err := page.Eval("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))", &settled, 5*time.Second); err != nil {
-				return nil, err
-			}
-			shot, err := page.Screenshot(80)
+			shot, err := shoot()
 			if err != nil {
 				return nil, err
 			}
-			shots = append(shots, shot)
+			out = append(out, Frame{shot, i})
 		}
 	}
-	return shots, nil
+	return out, nil
 }
