@@ -90,13 +90,18 @@
         }
         var k = ++n;
         // What follows the pause, at its level and at every level above it
-        // inside the slide; never past it, into the next slide.
+        // inside the slide; never past it, into the next slide, and never
+        // past the next pause at that level, which reveals what follows it:
+        // A . . . B . . . C showed B and C on the first click, and the second
+        // click showed nothing, since a mark is never overwritten.
+        var upTo = function (sib) { return sib && !sib.matches(".mdlive-pause"); };
         for (var el = f; el && el !== root; el = el.parentElement) {
-          for (var sib = el.nextElementSibling; sib; sib = sib.nextElementSibling) mark(sib, k);
+          for (var sib = el.nextElementSibling; upTo(sib); sib = sib.nextElementSibling) mark(sib, k);
         }
         // A slide of several elements (a cover, the title slide): the ones
         // after this one wait too.
-        s.body.slice(s.body.indexOf(root) + 1).forEach(function (b) { mark(b, k); });
+        var rest = s.body.slice(s.body.indexOf(root) + 1);
+        for (var i = 0; i < rest.length && upTo(rest[i]); i++) mark(rest[i], k);
       });
     });
     s.steps = n;
@@ -909,6 +914,22 @@
     deck: cfg.deck,
     count: function () { return slides.length; },
     title: function (i) { return slides[i] && slides[i].title; },
+    // The steps of slide i that reveal nothing: a click that does nothing
+    // reads as a broken page (two pauses once showed all on the first click
+    // and left the second empty).
+    empty: function (i) {
+      var s = slides[i], got = {}, out = [];
+      if (!s) return out;
+      s.body.forEach(function (b) {
+        [b].concat([].slice.call(b.querySelectorAll("[data-mdlive-step], [data-mdlive-frag], .mdlive-lines"))).forEach(function (el) {
+          if (el.hasAttribute("data-mdlive-step")) got[el.getAttribute("data-mdlive-step")] = true;
+          if (el.hasAttribute("data-mdlive-frag")) got[el.getAttribute("data-mdlive-frag")] = true;
+          (el.mdliveAt || []).forEach(function (k) { got[k] = true; });
+        });
+      });
+      for (var k = 1; k <= s.steps; k++) if (!got[k]) out.push(k);
+      return out;
+    },
     show: function (i) { if (!on) enter(i); go(i, "last"); return true; },
     // The slide shown, its text fitted again after its charts drew.
     fit: function () {
