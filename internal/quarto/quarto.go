@@ -485,14 +485,24 @@ func finish(path string) error {
 	return os.WriteFile(path, []byte(fixed), 0o644)
 }
 
-var backgroundTagRe = regexp.MustCompile(`(?i)<(?:section|div|h[1-6])\b[^>]*\sdata-background-image=[^>]*>`)
+var (
+	backgroundTagRe  = regexp.MustCompile(`(?i)<(?:section|div|h[1-6])\b[^>]*\sdata-background-image=[^>]*>`)
+	backgroundAttrRe = regexp.MustCompile(`\s+data-background-[a-z-]+="[^"]*"`)
+)
 
-// backgroundRoles: embedding a slide's background, pandoc marks the element
-// role="img", and a screen reader read the slide's heading as a picture
-// with no name, its words gone.
+// backgroundRoles mends a slide's background. Embedding it, pandoc marks the
+// element role="img", and a screen reader read the slide's heading as a
+// picture with no name, its words gone. And the heading carries a copy of
+// the section's background that nothing reads (the slides and the check
+// read the section's): in a page to send, the picture went in twice, 300 KB
+// of base64 more.
 func backgroundRoles(page string) string {
 	return backgroundTagRe.ReplaceAllStringFunc(page, func(tag string) string {
-		return strings.Replace(tag, ` role="img"`, "", 1)
+		tag = strings.Replace(tag, ` role="img"`, "", 1)
+		if len(tag) > 2 && (tag[1] == 'h' || tag[1] == 'H') {
+			tag = backgroundAttrRe.ReplaceAllString(tag, "")
+		}
+		return tag
 	})
 }
 
