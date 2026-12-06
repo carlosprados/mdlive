@@ -321,6 +321,10 @@ code whose lines light up group by group, one click each (reveal's syntax)
 ```
 ````
 
+- A slide with clicks still to come shows dots beside its number, one per
+  part, the shown ones filled (`●●○`); they go on the last part, and never
+  print in `--slides-pdf`. A click that reveals nothing (a pause with nothing
+  after it) stops the build, naming the slide and the click.
 - A slide too long for the screen shrinks its text to fit, down to 18 px
   of 26; titles keep their size. Past that, each click brings what it reveals
   into view, a click with nothing left to reveal pages down, ▾ marks more

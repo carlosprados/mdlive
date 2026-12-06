@@ -386,6 +386,7 @@
     follow();
     more();
     ui.textContent = (at + 1) + " / " + slides.length;
+    stepsLeft();
     bar.style.width = (slides.length > 1 ? at / (slides.length - 1) * 100 : 100) + "%";
     tell();
     share();
@@ -405,6 +406,21 @@
     toEnd = k === "last";
     main.scrollTop = 0;
     show();
+  }
+  // stepsLeft marks a slide with clicks still to come beside its number,
+  // one dot per part, the shown ones filled (●●○): a visitor who had to
+  // click twice with nothing to say so took the slide for broken. Gone on
+  // the last part; past MAXDOTS parts, a count.
+  var MAXDOTS = 9;
+  function stepsLeft() {
+    var n = slides[at].steps;
+    if (!n || step >= n) return;
+    var d = document.createElement("span");
+    d.className = "mdlive-present-steps";
+    d.setAttribute("aria-hidden", "true");
+    d.textContent = n + 1 > MAXDOTS ? (step + 1) + "/" + (n + 1)
+      : new Array(step + 2).join("\u25CF") + new Array(n - step + 1).join("\u25CB");
+    ui.insertBefore(d, ui.firstChild);
   }
   function next() {
     toEnd = false;
@@ -1122,4 +1138,5 @@ body.mdlive-present .mdlive-present-count {
   display: block; position: fixed; right: 1rem; bottom: .6rem; z-index: 1001;
   font-size: .85rem; color: var(--mdlive-muted);
 }
+.mdlive-present-steps { margin-right: .8em; letter-spacing: .15em; font-size: .7rem; color: var(--mdlive-brand); }
 </style>
