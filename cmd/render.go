@@ -37,6 +37,8 @@ type renderOpt struct {
 	// Slides, when set, receives every screen of the page presented, once
 	// it passed the check (build --slides-pdf).
 	Slides *[][]byte
+	// Frames, when set, receives the talk click by click (build --video).
+	Frames *[]check.Frame
 }
 
 // siteOut is a page built for a site: its shared files are referenced at
@@ -120,8 +122,8 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 		return "", dirs, err
 	}
 	if browser.Find() == "" {
-		if opt.Slides != nil {
-			return "", dirs, errors.New("--slides-pdf draws the slides in headless Chrome, which is not installed: https://www.google.com/chrome/ (or chromium)")
+		if opt.Slides != nil || opt.Frames != nil {
+			return "", dirs, errors.New("--slides-pdf and --video draw the slides in headless Chrome, which is not installed: https://www.google.com/chrome/ (or chromium)")
 		}
 		warn("the page was not checked in a browser: Chrome or Chromium is not installed (https://www.google.com/chrome/)")
 		return p, dirs, nil
@@ -190,6 +192,13 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 			return "", dirs, err
 		}
 		*opt.Slides = shots
+	}
+	if opt.Frames != nil {
+		frames, err := check.Frames(br, pageURL)
+		if err != nil {
+			return "", dirs, err
+		}
+		*opt.Frames = frames
 	}
 	return p, dirs, nil
 }

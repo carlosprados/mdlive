@@ -2,20 +2,23 @@ package cmd
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/carlosprados/mdlive/internal/check"
 	"github.com/carlosprados/mdlive/internal/pdf"
 	"github.com/carlosprados/mdlive/internal/quarto"
 	"github.com/carlosprados/mdlive/internal/site"
+	"github.com/carlosprados/mdlive/internal/video"
 )
 
 func buildCmd() *cobra.Command {
 	var out, work, siteDir, base string
-	var slidesPDF bool
+	var slidesPDF, videoOut bool
 	c := &cobra.Command{
 		Use:   "build doc.md",
 		Short: "Write one self-contained page, to send",
@@ -27,6 +30,7 @@ with a switch to light that the reader's browser remembers.
   mdlive build report.md -o ~/Desktop/report.html
   mdlive build report.md --brand none
   mdlive build charla.md --slides-pdf   # also charla.pdf: a page per screen
+  mdlive build charla.md --video        # also charla.mp4: the talk, click by click
 
 For a site, --site writes the page with its libraries, faces and pictures
 (the logo, a slide's background) split out into
@@ -41,6 +45,11 @@ that directory. The page must be under <dir>, and is checked as served.
 slide with every step shown, a page per screen as the clicker pages it, in
 the dark theme, as pictures at twice 1280 × 720. For a talk to send that
 reads offline as slides; mdbrand makes the vector deck from the same source.
+
+--video also writes the talk as an MP4 beside it (needs ffmpeg): click by
+click, at 1920 × 1080 in the dark theme, no sound. With duration: each slide
+stays its share of the talk, split between its clicks; without, 4 s a click.
+For a screen that loops the talk, or a page that plays it.
 
 --work keeps what Quarto read and wrote, for when a page misbehaves.`,
 		Args: cobra.ExactArgs(1),
@@ -61,6 +70,16 @@ reads offline as slides; mdbrand makes the vector deck from the same source.
 			var shots [][]byte
 			if slidesPDF {
 				opt.Slides = &shots
+			}
+			var frames []check.Frame
+			if videoOut {
+				opt.Frames = &frames
+			}
+			after := func() error {
+				if err := writeSlides(cmd, out, shots); err != nil {
+					return err
+				}
+				return writeVideo(cmd, out, frames, d.Duration)
 			}
 			if siteDir != "" {
 				if out == "" {
@@ -113,17 +132,18 @@ reads offline as slides; mdbrand makes the vector deck from the same source.
 				}
 				fmt.Fprintf(cmd.OutOrStdout(), "%s  (%.0f KB, brand %s; %d shared file(s) in %s, %d new)\n",
 					out, float64(len(raw))/1e3, b.Name, len(opt.Site.Files), filepath.Join(siteDir, site.Dir), n)
-				return writeSlides(cmd, out, shots)
+				return after()
 			}
 			if err := os.WriteFile(out, raw, 0o644); err != nil {
 				return err
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%s  (%.1f MB, brand %s)\n", out, float64(len(raw))/1e6, b.Name)
-			return writeSlides(cmd, out, shots)
+			return after()
 		},
 	}
 	c.Flags().StringVarP(&out, "out", "o", "", "output file (default: beside the source, .html)")
 	c.Flags().BoolVar(&slidesPDF, "slides-pdf", false, "also write the page presented as a PDF beside it, a page per screen")
+	c.Flags().BoolVar(&videoOut, "video", false, "also write the talk as an MP4 beside it, click by click (needs ffmpeg)")
 	c.Flags().StringVar(&work, "work", "", "keep the Quarto project here, for debugging")
 	c.Flags().StringVar(&siteDir, "site", "", "build for a site: libraries split out into <dir>/_mdlive/, shared between pages")
 	c.Flags().StringVar(&base, "base", "/_mdlive/", "with --site: the path the site serves <dir>/_mdlive/ at")
@@ -166,6 +186,34 @@ func writeShared(dir string, files map[string][]byte) (int, error) {
 		n++
 	}
 	return n, nil
+}
+
+// writeVideo writes the talk click by click beside the page, as .mp4.
+func writeVideo(cmd *cobra.Command, out string, frames []check.Frame, duration float64) error {
+	if frames == nil {
+		return nil
+	}
+	screens := make([][]byte, len(frames))
+	slides := make([]int, len(frames))
+	for i, f := range frames {
+		screens[i], slides[i] = f.JPEG, f.Slide
+	}
+	times := video.Times(slides, duration)
+	p := strings.TrimSuffix(out, filepath.Ext(out)) + ".mp4"
+	if err := video.Write(screens, times, p); err != nil {
+		return err
+	}
+	total := 0.0
+	for _, t := range times {
+		total += t
+	}
+	fi, err := os.Stat(p)
+	if err != nil {
+		return err
+	}
+	secs := int(math.Round(total))
+	fmt.Fprintf(cmd.OutOrStdout(), "%s  (%d screen(s), %d:%02d, %.1f MB)\n", p, len(frames), secs/60, secs%60, float64(fi.Size())/1e6)
+	return nil
 }
 
 // writeSlides writes the screens of the page presented beside it, as .pdf:

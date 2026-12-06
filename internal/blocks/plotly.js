@@ -139,5 +139,7 @@
 <style>
 .mdlive-plot { margin: 1.5rem 0; }
 .mdlive-plot .mdlive-view { width: 100%; }
+/* Plotly's toolbar is for a pointer: not on a printed slide or a video. */
+body.mdlive-capture .mdlive-plot .modebar-container { display: none; }
 .mdlive-plot figcaption { margin-top: .5rem; font-size: .9em; }
 </style>

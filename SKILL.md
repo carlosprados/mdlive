@@ -21,6 +21,7 @@ mdlive build report.md                  # report.html beside it: one file, offli
 mdlive build report.md -o out/page.html
 mdlive build report.md --brand none     # no brand bundle
 mdlive build charla.md --slides-pdf     # also charla.pdf: the slides, a page per screen
+mdlive build charla.md --video          # also charla.mp4: the talk click by click (ffmpeg)
 mdlive build post.md --theme ../theme   # dressed in a site theme: colours, CSS, header, footer
 mdlive serve report.md --browser vivaldi  # live: rebuilt and reloaded on save
 mdlive serve charla.md --share            # a talk the room follows on its phones
@@ -325,6 +326,11 @@ code whose lines light up group by group, one click each (reveal's syntax)
   part, the shown ones filled (`●●○`); they go on the last part, and never
   print in `--slides-pdf`. A click that reveals nothing (a pause with nothing
   after it) stops the build, naming the slide and the click.
+- **`--video`** writes the talk as an MP4 beside the page (needs ffmpeg):
+  every click, 1920 × 1080, dark theme, no sound, no counter or toolbars.
+  With `duration:` each slide stays its share of the talk, split between its
+  clicks; without, 4 s a click. For a screen that loops the talk, or a page
+  that plays it; to record yourself speaking, use a screen recorder.
 - A slide too long for the screen shrinks its text to fit, down to 18 px
   of 26; titles keep their size. Past that, each click brings what it reveals
   into view, a click with nothing left to reveal pages down, ▾ marks more

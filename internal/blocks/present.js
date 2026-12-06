@@ -947,6 +947,9 @@
       return out;
     },
     show: function (i) { if (!on) enter(i); go(i, "last"); return true; },
+    // For the video: slide i at step k, as the k-th click leaves it.
+    steps: function (i) { return slides[i] ? slides[i].steps : 0; },
+    step: function (i, k) { if (!on) enter(i); go(i, k); return true; },
     // The slide shown, its text fitted again after its charts drew.
     fit: function () {
       shrink();
