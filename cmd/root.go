@@ -109,6 +109,7 @@ func guardRules(d *doc.Doc, b brand.Brand) ([]forbid.Rule, error) {
 		{c.Forbid, "forbid in mdlive's config.yaml"},
 		{c.ForbidBrand[b.Name], "forbid_brand." + b.Name + " in mdlive's config.yaml"},
 		{d.Forbid, "mdlive.forbid in the front matter"},
+		{d.ForbidPDF, "mdbrand.forbid in the front matter"},
 	} {
 		r, err := forbid.Compile(src.v, src.origin)
 		if err != nil {
