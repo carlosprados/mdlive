@@ -54,7 +54,15 @@
       if (!/^scene\d*$/.test(k)) return;
       var sc = layout[k] = Object.assign({}, layout[k]);
       if (shown && shown[k] && el.mdliveTurned) sc.camera = JSON.parse(JSON.stringify(shown[k].camera));
-      else if (!sc.camera) sc.camera = { eye: narrow ? { x: 2, y: 2, z: 1.4 } : { x: 1.6, y: 1.6, z: 1.1 } };
+      else if (!sc.camera) sc.camera = { eye: narrow ? { x: 2.4, y: 2.4, z: 1.7 } : { x: 1.6, y: 1.6, z: 1.1 } };
+      // On a phone an axis drawn short (z of a surface, flattened to the
+      // data's proportions) piled eight labels into 70 px, and the closer
+      // camera put them past the box's left edge. Four marks at most, unless
+      // the author chose them.
+      if (narrow) ["xaxis", "yaxis", "zaxis"].forEach(function (a) {
+        var ax = sc[a] = Object.assign({}, sc[a]);
+        if (ax.nticks == null && ax.tickvals == null && ax.dtick == null) ax.nticks = 4;
+      });
     });
     fig.dataset.mdliveDrawn = "";
     if (fresh) { Plotly.purge(el); el.mdliveListening = false; }
