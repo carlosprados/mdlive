@@ -292,6 +292,13 @@ func checkSlides(page *browser.Page) (problems, warnings []string, err error) {
 		if err := page.Eval(fmt.Sprintf(`__mdlivePresent.title(%d) || ""`, i), &title, 5*time.Second); err != nil {
 			return nil, nil, err
 		}
+		var empty []int
+		if err := page.Eval(fmt.Sprintf("__mdlivePresent.empty(%d)", i), &empty, 5*time.Second); err != nil {
+			return nil, nil, err
+		}
+		if len(empty) > 0 {
+			problems = append(problems, fmt.Sprintf("slide %d %q: click(s) %v reveal nothing, and the reader thinks the page is stuck. Fix: take out a pause (. . .) with nothing after it, or a fragment-index no element uses", i+1, title, empty))
+		}
 		var f fitting
 		if err := page.Eval("__mdlivePresent.fit()", &f, 5*time.Second); err != nil {
 			return nil, nil, err
