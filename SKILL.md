@@ -372,6 +372,28 @@ code whose lines light up group by group, one click each (reveal's syntax)
   `.md`, its data or a hidden file beside it.
 - Start from `mdlive example charla`.
 
+## Coloured words
+
+The same marks as mdbrand, so one source colours the same words in the PDF
+and on the page:
+
+```markdown
+Una frase con [palabras de acento]{.accent}.
+
+| Partida   | Bloque             |
+|:----------|:-------------------|
+| Licencias | **[Verde]{.ok}**   |
+| Viajes    | **[Rojo]{.ko}**    |
+| Formación | **[Gris]{.muted}** |
+```
+
+`.accent` is the brand's accent; `.ok` green, `.ko` red, `.muted` grey, and
+a bundle redefines them or adds its own under `colors.named`. Each is moved,
+in its own hue, until it reads at 4.5:1 on each theme's ground. A class one
+slip from a colour (`.kO`, `.okk`) stops the build with "did you mean", and
+so does a colour on a block (`::: {.ok}`): colours are for words. Other
+classes are left alone.
+
 ## Tables and data
 
 Every table on the page sorts by any column (click a header: ascending,
