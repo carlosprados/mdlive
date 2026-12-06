@@ -71,3 +71,13 @@ func TestDarkSVG(t *testing.T) {
 		}
 	}
 }
+
+// A heading with a background, marked role="img" by pandoc, was read as a
+// picture with no name; a real picture keeps its role.
+func TestBackgroundRoles(t *testing.T) {
+	in := `<section role="img" id="t" data-background-image="a.jpg"><h2 role="img" data-background-image="a.jpg" class="x">T</h2><img role="img" src="l.svg"><div role="img" class="d">`
+	want := `<section id="t" data-background-image="a.jpg"><h2 data-background-image="a.jpg" class="x">T</h2><img role="img" src="l.svg"><div role="img" class="d">`
+	if got := backgroundRoles(in); got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}

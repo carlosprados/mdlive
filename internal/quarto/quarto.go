@@ -134,7 +134,7 @@ func Render(o Options) (string, error) {
 		return "", err
 	}
 	out := filepath.Join(o.Work, Stem+".html")
-	if err := rootLinks(out); err != nil {
+	if err := finish(out); err != nil {
 		return "", err
 	}
 	if o.Mode == Send {
@@ -469,17 +469,31 @@ function Table(t)
 end
 `
 
-// rootLinks puts back the links preFilter carried across Quarto.
-func rootLinks(path string) error {
+// finish mends the page Quarto wrote: it puts back the links preFilter
+// carried across Quarto, and takes the role pandoc gives a picture off an
+// element that only wears one as a background.
+func finish(path string) error {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
 	fixed := strings.ReplaceAll(string(raw), `href="`+rootScheme, `href="`)
-	if len(fixed) == len(raw) {
+	fixed = backgroundRoles(fixed)
+	if fixed == string(raw) {
 		return nil
 	}
 	return os.WriteFile(path, []byte(fixed), 0o644)
+}
+
+var backgroundTagRe = regexp.MustCompile(`(?i)<(?:section|div|h[1-6])\b[^>]*\sdata-background-image=[^>]*>`)
+
+// backgroundRoles: embedding a slide's background, pandoc marks the element
+// role="img", and a screen reader read the slide's heading as a picture
+// with no name, its words gone.
+func backgroundRoles(page string) string {
+	return backgroundTagRe.ReplaceAllStringFunc(page, func(tag string) string {
+		return strings.Replace(tag, ` role="img"`, "", 1)
+	})
 }
 
 var quartoVersionRe = regexp.MustCompile(`^(\d+)\.(\d+)`)
