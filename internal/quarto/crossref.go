@@ -132,3 +132,21 @@ func deckEquations(body string, first int) error {
 	return fmt.Errorf("%s labels an equation, and a deck numbers none: it would print beside the formula as written in the PDF. Fix: take the label out and write the formula's reference out (\"the energy equation\"), or build it as a report or note",
 		strings.Join(lines, ", "))
 }
+
+var bareImageRe = regexp.MustCompile(`!\[\s*\]\([^)]*\)\{#fig[:-]([\w-]+)`)
+
+// uncaptionedImages stops a labelled picture with nothing between its
+// brackets. Quarto numbers it all the same, with an empty caption, so the
+// page built while mdbrand, whose pandoc-crossref numbers only a captioned
+// figure, stopped on the same source. The words are mdbrand's.
+func uncaptionedImages(body string, first int) error {
+	code := mdtext.Protected(body)
+	for _, m := range bareImageRe.FindAllStringSubmatchIndex(body, -1) {
+		if mdtext.Inside(code, m[0]) {
+			continue
+		}
+		return fmt.Errorf("line %d: figure #fig:%s has no caption, and only a captioned figure is numbered, so a reference to it leads nowhere. Fix: give it a caption between its brackets, ![Caption](…)",
+			first+strings.Count(body[:m[0]], "\n"), body[m[2]:m[3]])
+	}
+	return nil
+}

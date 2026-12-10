@@ -56,3 +56,16 @@ func TestDeckEquations(t *testing.T) {
 		t.Errorf("figure or table label stopped a deck")
 	}
 }
+
+// A labelled picture with empty brackets built as a page and stopped as a
+// PDF: it stops here by its line; a captioned one and one in code pass.
+func TestUncaptionedImages(t *testing.T) {
+	body := "Texto.\n\n![Flujo](a.png){#fig:a}\n\n```md\n![](b.png){#fig:b}\n```\n\n![ ](c.png){#fig:c width=50%}\n"
+	err := uncaptionedImages(body, 3)
+	if err == nil || !strings.Contains(err.Error(), "line 11: figure #fig:c has no caption") {
+		t.Errorf("err = %v", err)
+	}
+	if uncaptionedImages("![Flujo](a.png){#fig:a}\n", 1) != nil {
+		t.Errorf("a captioned figure stopped")
+	}
+}
