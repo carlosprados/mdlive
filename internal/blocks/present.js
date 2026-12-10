@@ -987,6 +987,13 @@
     // For the video: slide i at step k, as the k-th click leaves it.
     steps: function (i) { return slides[i] ? slides[i].steps : 0; },
     step: function (i, k) { if (!on) enter(i); go(i, k); return true; },
+    // For a video's subtitles: a slide's notes as text, a paragraph a line.
+    notes: function (i) {
+      var d = document.createElement("div");
+      d.innerHTML = slides[i] ? slides[i].notes : "";
+      var ps = Array.prototype.map.call(d.querySelectorAll("p, li"), function (e) { return e.textContent.trim(); }).filter(Boolean);
+      return ps.length ? ps.join("\n") : d.textContent.trim();
+    },
     // The slide shown, its text fitted again after its charts drew.
     fit: function () {
       shrink();

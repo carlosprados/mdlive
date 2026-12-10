@@ -2,7 +2,9 @@ package video
 
 import (
 	"math"
+	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // A talk of 10 minutes is 10 minutes of video whatever its clicks; each
@@ -24,5 +26,42 @@ func TestTimes(t *testing.T) {
 		if v != PerStep {
 			t.Errorf("no duration: %v, want %v", v, PerStep)
 		}
+	}
+}
+
+// Subtitles that are cut wrong or timed past their slide fail in silence:
+// the video plays, unreadable or out of step.
+func TestSubtitles(t *testing.T) {
+	long := "Esta es una frase larga que no cabe en una sola línea de subtítulo y hay que partirla bien. Corta."
+	for _, c := range chunks(long) {
+		for _, l := range strings.Split(wrap(c), "\n") {
+			if n := utf8.RuneCountInString(l); n > lineMax {
+				t.Errorf("line of %d: %q", n, l)
+			}
+		}
+	}
+	if got := chunks("Uno. Dos.\nTres"); len(got) != 1 || got[0] != "Uno. Dos. Tres" {
+		t.Errorf("short sentences not joined: %q", got)
+	}
+
+	// Slide 0 has two screens of 4 s and notes needing far more; slide 1 none.
+	notes := map[int]string{0: strings.Repeat("Palabra larga aquí. ", 12)}
+	slides := []int{0, 0, 1}
+	times, longer := Readable([]float64{4, 4, 4}, slides, notes)
+	need := readTime(notes[0])
+	if len(longer) != 1 || longer[0] != 1 || abs(int((times[0]+times[1]-need)*1000)) > 1 || times[2] != 4 {
+		t.Errorf("Readable = %v %v, need %.2f", times, longer, need)
+	}
+	cues := Cues(times, slides, notes)
+	if len(cues) == 0 || cues[0].Start != 0 || abs(int((cues[len(cues)-1].End-need)*1000)) > 1 {
+		t.Errorf("cues do not span slide 0: %+v", cues)
+	}
+	for i := 1; i < len(cues); i++ {
+		if cues[i].Start != cues[i-1].End {
+			t.Errorf("gap or overlap at cue %d", i)
+		}
+	}
+	if s := stamp(3725.5); s != "01:02:05,500" {
+		t.Errorf("stamp = %s", s)
 	}
 }
