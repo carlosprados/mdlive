@@ -457,6 +457,8 @@ Según la @eq:bayes, …
   stopped the page). It uses the system's math face: Cambria Math on Windows,
   STIX on macOS, TeX's on Linux.
 - `{#eq:x}` numbers a display formula, «(1)», and `@eq:x` prints «la ecuación 1».
+  In a talk (`style: slides`) it stops the build, as in mdbrand, whose decks
+  number nothing: write the reference out («la ecuación de la energía»).
 - A formula wider than a phone scrolls on its own; the page does not.
 
 ## Tables and data
