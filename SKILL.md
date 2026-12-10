@@ -438,6 +438,27 @@ La @fig:flujo resume el paso de una lectura y la [@tbl:nodos] da las cifras.
 - **A reference to a label nothing carries stops the build**, with its line;
   so does a labelled figure without a caption (nothing to number).
 
+## Formulas
+
+TeX between `$…$` (in a line) or `$$…$$` (on its own), as in mdbrand:
+
+```markdown
+La media es $\bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i$.
+
+$$
+\mathrm{P}(A \mid B) = \frac{\mathrm{P}(B \mid A)\,\mathrm{P}(A)}{\mathrm{P}(B)}
+$$ {#eq:bayes}
+
+Según la @eq:bayes, …
+```
+
+- Written as MathML, which the browser draws itself: nothing loaded, offline,
+  no script (Quarto's default fetched MathJax from a CDN, and the check
+  stopped the page). It uses the system's math face: Cambria Math on Windows,
+  STIX on macOS, TeX's on Linux.
+- `{#eq:x}` numbers a display formula, «(1)», and `@eq:x` prints «la ecuación 1».
+- A formula wider than a phone scrolls on its own; the page does not.
+
 ## Tables and data
 
 Every table on the page sorts by any column (click a header: ascending,

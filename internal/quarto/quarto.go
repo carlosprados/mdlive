@@ -172,6 +172,11 @@ func page(o Options) ([]byte, error) {
 		// Highlighting with a light and a dark variant, both held to
 		// contrast: the default drew pale tokens on the dark theme's code.
 		"highlight-style": "a11y",
+		// Formulas as MathML, which the browser draws itself: Quarto's
+		// default loads MathJax from a CDN as the page opens, so offline
+		// a formula was its TeX source, and KaTeX would put 600 KB of
+		// script and faces in every page that has one.
+		"html-math-method": "mathml",
 		// The faces, once, whatever the theme (see package fonts), and the
 		// libraries the blocks need.
 		"include-in-header": "head.html",
@@ -302,6 +307,9 @@ func accents(light, dark theme.Palette) string {
 body.quarto-dark { %s color-scheme: dark; }
 .header-section-number, #title-block-header .title, caption, figcaption,
 .figure-caption, .table-caption { color: var(--mdlive-brand); }
+/* A wide formula scrolls on its own on a phone, as a listing does,
+   instead of the whole page sideways. */
+math[display="block"] { max-width: 100%%; overflow-x: auto; overflow-y: hidden; padding: .4em 0 .8em; }
 /* A numbered figure's caption sits centred under it, as a block's own did. */
 .quarto-float-caption-bottom { text-align: center; }
 #TOC .nav-link.active, nav[role=doc-toc] a.active, #TOC a.active,
