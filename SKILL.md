@@ -543,6 +543,11 @@ syntax is mdbrand's, so the same source makes the PDF figure:
   A time axis ticks in that language's order and clock too: `4 ene`, `lun 5`,
   `febrero`, `16:00`; an axis `format`, a `timeUnit` or `labelExpr` of yours
   is kept.
+- **A label on a mark must read on the mark**: a slice's 25 or a bar's value
+  is measured against the colour under it, in both themes, and stops the
+  build under 4.5:1. In a layer the text inherits the top `color`, so it
+  prints in its slice's own colour: put `color` on the arc layer only, and
+  the labels past the slices (`radius` beyond `outerRadius`).
 - **The brand fills what the spec leaves unset**: series colours
   (`figures.palette`, else primary and link, then hues turned from the
   primary, each held to 3:1 on the theme's ground and 30° apart), axis and
