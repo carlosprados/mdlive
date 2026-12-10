@@ -101,7 +101,17 @@ func (r *Result) plot(raw []byte, isYAML bool, b block) (string, error) {
 	}
 	spec["layout"] = layout
 	config, _ := spec["config"].(map[string]any)
+	if v, ok := config["showSendToCloud"]; ok && v != false {
+		return "", fmt.Errorf("%s: config.showSendToCloud puts a \"Share chart\" button on the plot that uploads its data to plotly's cloud. Fix: take the key out; a page does not send its data anywhere", b)
+	}
+	if v, ok := config["plotlyServerURL"]; ok && v != "" {
+		return "", fmt.Errorf("%s: config.plotlyServerURL is where plotly uploads a figure. Fix: take the key out; a page does not send its data anywhere", b)
+	}
 	spec["config"] = merge(map[string]any{"displaylogo": false}, config)
+	// plotly.js 4 shows "Share chart..." by default, and a click posts the
+	// figure, data and all, to cloud.plotly.com: off, whatever the template.
+	spec["config"].(map[string]any)["showSendToCloud"] = false
+	spec["config"].(map[string]any)["plotlyServerURL"] = ""
 
 	js, err := json.Marshal(spec)
 	if err != nil {
