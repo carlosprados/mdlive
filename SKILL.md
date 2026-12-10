@@ -270,7 +270,10 @@ than the screen; the page itself never does.
 Every page can be shown as slides: **P** or the *Presentar* button (bottom
 right) presents in the window, **F** fills the screen and back, the arrows,
 space, PageDown or a clicker step, **T** switches the theme, **S** opens the
-speaker's notes, **Esc** returns to the page. On a slide: **B** or **.**
+speaker's notes, **Esc** returns to the page. On a tablet a finger swiped
+left or right steps (not over a 3D scene, a chart or a box that scrolls
+sideways, which keep their drag) and a ✕ in the corner returns to the
+page. On a slide: **B** or **.**
 pauses on a slow animated scene in the brand's colours, the time and day
 at the centre in the page's language and the logo in the corner (a
 different scene each time, fading to another every few minutes; still for

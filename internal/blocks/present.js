@@ -827,6 +827,34 @@
     if (act(e.key)) e.preventDefault();
   }
 
+  // A finger swiped across the slide is a click: left goes on, right back.
+  // Up and down stay the browser's, to scroll a long slide; and whatever
+  // already takes a drag keeps it — a scene turns, a chart brushes, a wide
+  // table or a listing scrolls sideways.
+  function swipe() {
+    var t0 = null;
+    function takesDrag(el) {
+      for (; el && el !== document.body; el = el.parentElement) {
+        if (el.matches(".mdlive-plot, .vega-embed, input, select, textarea, button, a")) return true;
+        if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
+      }
+      return false;
+    }
+    addEventListener("touchstart", function (e) {
+      t0 = null;
+      if (!on || drawing || e.touches.length !== 1 || (ov && !ov.hidden) || takesDrag(e.target)) return;
+      t0 = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+    }, { passive: true });
+    addEventListener("touchend", function (e) {
+      if (!t0 || !on) return;
+      var dx = e.changedTouches[0].clientX - t0.x, dy = e.changedTouches[0].clientY - t0.y, dt = Date.now() - t0.t;
+      t0 = null;
+      if (dt > 800 || Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+      if (blank) { setBlank(null); return; }
+      if (dx < 0) next(); else prev();
+    }, { passive: true });
+  }
+
   function start() {
     collect();
     if (!slides.length) return;
@@ -899,6 +927,15 @@
     button.title = cfg.words.key;
     button.addEventListener("click", function () { enter(0); });
     document.body.appendChild(button);
+    // A tablet has no Esc: the way back to the page, shown to touch only.
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "mdlive-present-close";
+    close.textContent = "\u2715";
+    close.setAttribute("aria-label", cfg.words.close);
+    close.addEventListener("click", function () { exit(); });
+    document.body.appendChild(close);
+    swipe();
     addEventListener("keydown", key);
     addEventListener("resize", function () { if (on) { fit(); paint(); } });
     addEventListener("message", heard);
@@ -988,6 +1025,16 @@
 }
 .mdlive-present-button:focus-visible { outline: 2px solid var(--mdlive-brand); outline-offset: 2px; }
 @media (max-width: 600px) { .mdlive-present-button { display: none; } }
+.mdlive-present-close { display: none; }
+@media (pointer: coarse) {
+  body.mdlive-present .mdlive-present-close {
+    display: block; position: fixed; top: .6rem; right: .6rem; z-index: 1003;
+    width: 2.6rem; height: 2.6rem; font: inherit; font-size: 1.1rem; cursor: pointer;
+    color: var(--mdlive-brand); background: var(--bs-body-bg);
+    border: 1px solid var(--mdlive-brand-rule); border-radius: 50%;
+  }
+}
+body.mdlive-capture .mdlive-present-close { display: none !important; }
 .mdlive-present-count { display: none; }
 
 body.mdlive-present { overflow: hidden; }
