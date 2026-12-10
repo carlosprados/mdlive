@@ -1,0 +1,45 @@
+package quarto
+
+import (
+	"strings"
+	"testing"
+)
+
+// The colon form printed as written, with no number: every place it can
+// appear must be rewritten, and nothing else.
+func TestCrossrefs(t *testing.T) {
+	in := "Ver @fig:caja, [@tbl:datos; @sec:intro] y -@eq:masa.\n\n![Caja](c.svg){#fig:caja width=50%}\n\n: Datos {#tbl:datos}\n\n" +
+		"Escribe a ana@fig:x.com o cita @smith2020.\n\n```md\n![x](y.png){#fig:dentro} y @fig:dentro\n```\n\nY `@fig:codigo`.\n"
+	want := "Ver @fig-caja, [@tbl-datos; @sec-intro] y -@eq-masa.\n\n![Caja](c.svg){#fig-caja width=50%}\n\n: Datos {#tbl-datos}\n\n" +
+		"Escribe a ana@fig:x.com o cita @smith2020.\n\n```md\n![x](y.png){#fig:dentro} y @fig:dentro\n```\n\nY `@fig:codigo`.\n"
+	if got := crossrefs(in); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestUnresolved(t *testing.T) {
+	body := "Uno.\n\nVer @fig:nada y @tbl-otra.\n"
+	err := unresolved(`<p>Ver <strong>?@fig-nada</strong> y <strong>?@tbl-otra</strong></p>`, body, 7)
+	if err == nil || !strings.Contains(err.Error(), "line 9: @fig:nada points at no {#fig:nada}") ||
+		!strings.Contains(err.Error(), "line 9: @tbl-otra points at no {#tbl-otra}") {
+		t.Errorf("err = %v", err)
+	}
+	if unresolved(`<p>Figura 1</p>`, body, 1) != nil {
+		t.Errorf("a resolved page stopped")
+	}
+}
+
+// "la Figura 1" on the page and "la figura 1" in the PDF of one source.
+func TestRefPrefixes(t *testing.T) {
+	p := refPrefixes(map[string]any{"lang": "es-ES"})
+	if p["fig-prefix"] != "figura" || p["sec-prefix"] != "sección" {
+		t.Errorf("es: %v", p)
+	}
+	p = refPrefixes(map[string]any{"lang": "es", "crossref": map[string]any{"fig-prefix": "Fig."}})
+	if p["fig-prefix"] != "Fig." || p["tbl-prefix"] != "tabla" {
+		t.Errorf("author's own: %v", p)
+	}
+	if refPrefixes(map[string]any{"lang": "de"}) != nil {
+		t.Errorf("de got words nobody checked")
+	}
+}

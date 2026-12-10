@@ -66,7 +66,7 @@ func (r *Result) kpi(src []byte, b block) (string, error) {
 	fmt.Fprintf(&f, "<figure class=\"mdlive-kpis\" data-mdlive-kpi=\"%s\">\n<div class=\"mdlive-kpi-row\">\n", html.EscapeString(b.String()))
 	f.WriteString(strings.Join(cards, ""))
 	f.WriteString("</div>\n")
-	if b.caption != "" {
+	if b.ownCaption() {
 		fmt.Fprintf(&f, "<figcaption>%s</figcaption>\n", html.EscapeString(b.caption))
 	}
 	f.WriteString("</figure>\n```\n\n")
