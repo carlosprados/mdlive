@@ -444,6 +444,7 @@ func PlotlyTheme(b brand.Brand, lang string) (string, error) {
 		"light":      plotlyTemplate(light, series, b.Body),
 		"dark":       plotlyTemplate(dark, series, b.Body),
 		"separators": decimal + thousands,
+		"locale":     plotlyLocale(lang),
 	})
 	if err != nil {
 		return "", err

@@ -7,6 +7,8 @@
   // the scene is cropped: the bar goes under it and the camera draws back.
   var NARROW = 600;
   function dark() { return document.body.classList.contains("quarto-dark"); }
+  // The page's language for the toolbar, hover dates and month names.
+  if (cfg.locale) Plotly.register(Object.assign({ moduleType: "locale" }, cfg.locale));
 
   // fresh draws from nothing: react leaves the old colour bar's labels
   // behind when the bar changes orientation.
@@ -69,7 +71,9 @@
     });
     fig.dataset.mdliveDrawn = "";
     if (fresh) { Plotly.purge(el); el.mdliveListening = false; }
-    return Plotly.react(el, spec.data, layout, spec.config).then(function () {
+    var config = Object.assign({}, spec.config);
+    if (cfg.locale && !config.locale) config.locale = cfg.locale.name;
+    return Plotly.react(el, spec.data, layout, config).then(function () {
       // Without WebGL Plotly writes a notice in place of the plot and
       // resolves anyway.
       if (!el.querySelector("canvas")) throw new Error("no WebGL: this browser cannot draw 3D");
