@@ -33,6 +33,7 @@ type contrastFinding struct {
 	Ratio, Need             float64
 	Count                   int
 	Code                    bool
+	Chart                   string // the chart the text is in, when it is
 }
 
 type blockFinding struct {
@@ -103,6 +104,10 @@ func Run(br *browser.Browser, pageURL string, guard func(text string) []string) 
 			fix := "a colour set in raw HTML in the source, or the brand's colour: take it out of the source, or check the brand's colors in brand.yaml"
 			if c.Code {
 				fix = "code highlighting is mdlive's: this is mdlive's defect, please report it"
+			}
+			if c.Chart != "" {
+				where += " in " + c.Chart
+				fix = "a label on a mark lies on the series colour: move it off the mark (a text mark with radius past the slices, dx/dy past the bar), or give it a colour that reads on that one (\"color\": {\"value\": \"white\"} on a dark series)"
 			}
 			add("%d run(s) of text read at %.2f:1, under %.1f:1, in the %s theme%s: %q, %s on %s. Fix: %s",
 				c.Count, c.Ratio, c.Need, theme, where, c.Sample, c.FG, c.BG, fix)

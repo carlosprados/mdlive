@@ -84,6 +84,46 @@ window.__mdliveCheck = (() => {
       f.count++;
       out.set(key, f);
     }
+    // A chart's words: axes and legends lie on the page's ground, but a
+    // label set on a mark (a slice's 25 %, a bar's value) lies on the mark's
+    // colour, which the brand chose for the series, not for text.
+    for (const fig of document.querySelectorAll('[data-mdlive-block="vega-lite"]')) {
+      const page = ground(fig);
+      if (!page) continue;
+      for (const t of fig.querySelectorAll("svg text")) {
+        const text = t.textContent.trim();
+        if (!text || !shown(t)) continue;
+        const cs = getComputedStyle(t);
+        const fill = rgba(cs.fill);
+        if (!fill) continue;
+        const b = t.getBoundingClientRect();
+        if (b.width * b.height < 1) continue;
+        const x = b.left + b.width / 2, y = b.top + b.height / 2;
+        let bg = page;
+        for (const e of document.elementsFromPoint(x, y)) {
+          if (e === t || t.contains(e)) continue;
+          if (!fig.contains(e) || !e.closest("svg")) break;
+          if (!e.matches("path, rect, circle, ellipse, polygon")) continue;
+          const s = getComputedStyle(e);
+          const c = rgba(s.fill);
+          if (!c || c[3] === 0 || s.fill === "none") continue;
+          bg = over([c[0], c[1], c[2], c[3] * Number(s.fillOpacity) * opacity(e)], page);
+          break;
+        }
+        // Vega hides a label that would overlap another with opacity 0.
+        const alpha = fill[3] * Number(cs.fillOpacity) * opacity(t);
+        if (alpha === 0) continue;
+        const fg = over([fill[0], fill[1], fill[2], alpha], bg);
+        const size = parseFloat(cs.fontSize), bold = Number(cs.fontWeight) >= 700;
+        const need = size >= 24 || (size >= 18.66 && bold) ? 3 : 4.5;
+        const r = ratio(fg, bg);
+        if (r + 0.005 >= need) continue;
+        const key = "chart " + hex(fg) + " on " + hex(bg);
+        const f = out.get(key) || { fg: hex(fg), bg: hex(bg), ratio: Math.round(r * 100) / 100, need, count: 0, sample: text.slice(0, 60), heading: heading(fig), code: false, chart: fig.dataset.mdliveName || "a chart" };
+        f.count++;
+        out.set(key, f);
+      }
+    }
     return [...out.values()];
   }
 
