@@ -83,6 +83,37 @@ type block struct {
 	caption string
 	n       int
 	file    string
+	// label is {#fig:x} on the fence or after the link, in Quarto's form
+	// (fig-x): the figure is then numbered and its caption printed under it
+	// as "Figura 2: …" by Quarto, not by the block.
+	label string
+}
+
+// ownCaption is whether the block prints its caption itself.
+func (b block) ownCaption() bool { return b.caption != "" && b.label == "" }
+
+var labelAttrRe = regexp.MustCompile(`#(fig|tbl)[:-]([\w-]+)`)
+
+// labelOf is the cross-reference label in a fence's or a link's attributes.
+func labelOf(attrs string) string {
+	if m := labelAttrRe.FindStringSubmatch(attrs); m != nil {
+		return m[1] + "-" + m[2]
+	}
+	return ""
+}
+
+// labelled makes a labelled figure Quarto's: a div with the label and the
+// caption as its last paragraph, which Quarto numbers ("Figura 2: …") and
+// @fig:x points at. A figure with a label and no caption has nothing to
+// number: Quarto prints the reference as ?@fig-x.
+func labelled(fig string, b block) (string, error) {
+	if b.label == "" {
+		return fig, nil
+	}
+	if b.caption == "" {
+		return "", fmt.Errorf("%s is labelled #%s and has no caption: a figure is numbered by its caption. Fix: add caption=\"…\" to the fence, or the words in ![…] of the link", b, strings.Replace(b.label, "-", ":", 1))
+	}
+	return "\n\n::: {#" + b.label + "}\n" + strings.TrimSpace(fig) + "\n\n" + b.caption + "\n:::\n\n", nil
 }
 
 func (b block) String() string {
@@ -165,8 +196,11 @@ func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser, 
 			}
 			attrs := parseAttrs(m[3])
 			r.Diagrams++
-			b := block{kind: "diagram", heading: heading, caption: attrs["caption"], n: r.Diagrams}
+			b := block{kind: "diagram", heading: heading, caption: attrs["caption"], n: r.Diagrams, label: labelOf(m[3])}
 			fig, err := r.mermaid(strings.Join(lines[i+1:end], ""), b)
+			if err == nil {
+				fig, err = labelled(fig, b)
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -195,8 +229,11 @@ func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser, 
 			}
 			attrs := parseAttrs(m[3])
 			r.Plots++
-			b := block{kind: "3D plot", heading: heading, caption: attrs["caption"], n: r.Plots}
+			b := block{kind: "3D plot", heading: heading, caption: attrs["caption"], n: r.Plots, label: labelOf(m[3])}
 			fig, err := r.plot([]byte(strings.Join(lines[i+1:end], "")), true, b)
+			if err == nil {
+				fig, err = labelled(fig, b)
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -210,8 +247,11 @@ func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser, 
 			}
 			attrs := parseAttrs(m[3])
 			r.Diagrams++
-			b := block{kind: "diagram", heading: heading, caption: attrs["caption"], n: r.Diagrams}
+			b := block{kind: "diagram", heading: heading, caption: attrs["caption"], n: r.Diagrams, label: labelOf(m[3])}
 			fig, err := r.diagram([]byte(strings.Join(lines[i+1:end], "")), dir, b)
+			if err == nil {
+				fig, err = labelled(fig, b)
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -231,9 +271,12 @@ func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser, 
 		}
 		attrs := parseAttrs(m[3])
 		r.Charts++
-		b := block{heading: heading, caption: attrs["caption"], n: r.Charts}
+		b := block{heading: heading, caption: attrs["caption"], n: r.Charts, label: labelOf(m[3])}
 		src := strings.Join(lines[i+1:end], "")
 		fig, err := r.chart([]byte(src), false, dir, b)
+		if err == nil {
+			fig, err = labelled(fig, b)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -263,7 +306,7 @@ func (r *Result) links(line, dir, heading string) (string, error) {
 				p = filepath.Join(dir, p)
 			}
 			r.Charts++
-			b := block{heading: heading, caption: m[1], n: r.Charts, file: m[2]}
+			b := block{heading: heading, caption: m[1], n: r.Charts, file: m[2], label: labelOf(m[3])}
 			raw, e := os.ReadFile(p)
 			if e != nil {
 				err = fmt.Errorf("%s: %w", b, e)
@@ -273,6 +316,9 @@ func (r *Result) links(line, dir, heading string) (string, error) {
 			ext := strings.ToLower(filepath.Ext(p))
 			var fig string
 			fig, err = r.chart(raw, ext == ".yaml" || ext == ".yml", filepath.Dir(p), b)
+			if err == nil {
+				fig, err = labelled(fig, b)
+			}
 			// Raw HTML must start a line to stay raw: in a paragraph pandoc
 			// would escape it.
 			return "\n\n" + strings.TrimSpace(fig) + "\n\n"
@@ -295,7 +341,7 @@ func (r *Result) links(line, dir, heading string) (string, error) {
 				p = filepath.Join(dir, p)
 			}
 			r.Diagrams++
-			b := block{kind: "diagram", heading: heading, caption: m[1], n: r.Diagrams, file: m[2]}
+			b := block{kind: "diagram", heading: heading, caption: m[1], n: r.Diagrams, file: m[2], label: labelOf(m[3])}
 			raw, e := os.ReadFile(p)
 			if e != nil {
 				err = fmt.Errorf("%s: %w", b, e)
@@ -304,6 +350,9 @@ func (r *Result) links(line, dir, heading string) (string, error) {
 			r.Refs = append(r.Refs, p)
 			var fig string
 			fig, err = r.diagram(raw, filepath.Dir(p), b)
+			if err == nil {
+				fig, err = labelled(fig, b)
+			}
 			return "\n\n" + r.diagramStyle() + strings.TrimSpace(fig) + "\n\n"
 		})
 		if err != nil {
@@ -324,7 +373,7 @@ func (r *Result) links(line, dir, heading string) (string, error) {
 				p = filepath.Join(dir, p)
 			}
 			r.Plots++
-			b := block{kind: "3D plot", heading: heading, caption: m[1], n: r.Plots, file: m[2]}
+			b := block{kind: "3D plot", heading: heading, caption: m[1], n: r.Plots, file: m[2], label: labelOf(m[3])}
 			raw, e := os.ReadFile(p)
 			if e != nil {
 				err = fmt.Errorf("%s: %w", b, e)
@@ -334,6 +383,9 @@ func (r *Result) links(line, dir, heading string) (string, error) {
 			ext := strings.ToLower(filepath.Ext(p))
 			var fig string
 			fig, err = r.plot(raw, ext == ".yaml" || ext == ".yml", b)
+			if err == nil {
+				fig, err = labelled(fig, b)
+			}
 			return "\n\n" + strings.TrimSpace(fig) + "\n\n"
 		})
 		if err != nil {
@@ -392,7 +444,7 @@ func (r *Result) chart(raw []byte, isYAML bool, dir string, b block) (string, er
 	f.WriteString("\n```{=html}\n")
 	fmt.Fprintf(&f, "<figure class=\"mdlive-chart\" data-mdlive-block=\"vega-lite\" data-mdlive-name=\"%s\">\n", html.EscapeString(b.String()))
 	f.WriteString("<div class=\"mdlive-view\"></div>\n")
-	if b.caption != "" {
+	if b.ownCaption() {
 		fmt.Fprintf(&f, "<figcaption>%s</figcaption>\n", html.EscapeString(b.caption))
 	}
 	fmt.Fprintf(&f, "<script type=\"application/json\">%s</script>\n</figure>\n```\n\n", js)

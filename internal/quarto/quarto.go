@@ -137,6 +137,13 @@ func Render(o Options) (string, error) {
 	if err := finish(out); err != nil {
 		return "", err
 	}
+	rendered, err := os.ReadFile(out)
+	if err != nil {
+		return "", err
+	}
+	if err := unresolved(string(rendered), string(o.Doc.Body), o.Doc.BodyLine); err != nil {
+		return "", fmt.Errorf("%s: %w", o.Doc.Path, err)
+	}
 	if o.Mode == Send {
 		if err := rebase(out); err != nil {
 			return "", err
@@ -206,6 +213,9 @@ func page(o Options) ([]byte, error) {
 		meta["mdlive-date"] = d
 		delete(meta, "date")
 	}
+	if p := refPrefixes(meta); p != nil {
+		meta["crossref"] = p
+	}
 	meta["filters"] = append(append([]any{"mdlive-pre.lua"}, filters(meta)...), "mdlive.lua")
 	front, err := yaml.Marshal(meta)
 	if err != nil {
@@ -216,7 +226,7 @@ func page(o Options) ([]byte, error) {
 	b.WriteString("brand:\n  dark: _brand-dark.yml\n  light: _brand-light.yml\n")
 	b.Write(front)
 	b.WriteString("---\n\n")
-	b.Write(o.Doc.Body)
+	b.WriteString(crossrefs(string(o.Doc.Body)))
 	return []byte(b.String()), nil
 }
 
@@ -292,6 +302,8 @@ func accents(light, dark theme.Palette) string {
 body.quarto-dark { %s color-scheme: dark; }
 .header-section-number, #title-block-header .title, caption, figcaption,
 .figure-caption, .table-caption { color: var(--mdlive-brand); }
+/* A numbered figure's caption sits centred under it, as a block's own did. */
+.quarto-float-caption-bottom { text-align: center; }
 #TOC .nav-link.active, nav[role=doc-toc] a.active, #TOC a.active,
 .sidebar nav[role=doc-toc] ul > li > a.active,
 .sidebar nav[role=doc-toc] ul > li > ul > li > a.active {

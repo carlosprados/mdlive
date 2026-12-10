@@ -123,7 +123,7 @@ func (r *Result) plot(raw []byte, isYAML bool, b block) (string, error) {
 	f.WriteString("\n```{=html}\n")
 	fmt.Fprintf(&f, "<figure class=\"mdlive-plot\" data-mdlive-block=\"plotly\" data-mdlive-name=\"%s\"%s>\n", html.EscapeString(b.String()), fit)
 	f.WriteString("<div class=\"mdlive-view\"></div>\n")
-	if b.caption != "" {
+	if b.ownCaption() {
 		fmt.Fprintf(&f, "<figcaption>%s</figcaption>\n", html.EscapeString(b.caption))
 	}
 	fmt.Fprintf(&f, "<script type=\"application/json\">%s</script>\n</figure>\n```\n\n", js)

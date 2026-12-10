@@ -210,7 +210,7 @@ func figure(kind string, b block, svgs [2]string) string {
 	f.WriteString("\n```{=html}\n")
 	fmt.Fprintf(&f, "<figure class=\"mdlive-diagram mdlive-%s\" data-mdlive-block=\"%s\" data-mdlive-name=\"%s\">\n", kind, kind, html.EscapeString(b.String()))
 	fmt.Fprintf(&f, "<div class=\"mdlive-light\">%s</div>\n<div class=\"mdlive-dark\">%s</div>\n", svgs[0], svgs[1])
-	if b.caption != "" {
+	if b.ownCaption() {
 		fmt.Fprintf(&f, "<figcaption>%s</figcaption>\n", html.EscapeString(b.caption))
 	}
 	f.WriteString("</figure>\n```\n\n")

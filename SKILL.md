@@ -413,6 +413,31 @@ slip from a colour (`.kO`, `.okk`) stops the build with "did you mean", and
 so does a colour on a block (`::: {.ok}`): colours are for words. Other
 classes are left alone.
 
+## Numbered figures and references
+
+mdbrand's labels (pandoc-crossref) number the page too, so one source reads
+the same in the PDF and on the screen:
+
+```markdown
+# Arquitectura {#sec:arq}
+
+La @fig:flujo resume el paso de una lectura y la [@tbl:nodos] da las cifras.
+
+![Flujo de una lectura](diagrams/flujo.d2){#fig:flujo}
+
+: Lecturas por pasarela {#tbl:nodos}
+```
+
+- `{#fig:x}` on a picture, a `.d2`, `.vl.json` or `.plotly.json` link, or a
+  fence (```` ```d2 {#fig:x caption="…"} ````); `{#tbl:x}` on a table's
+  caption; `{#sec:x}` on a heading. `@fig:x`, `[@fig:x]` and `-@fig:x` (the
+  number alone) refer to them; Quarto's own `{#fig-x}`/`@fig-x` work too.
+- Printed in the page's `lang` as mdbrand prints them: «la figura 1» in a
+  sentence (lower case, as the RAE asks), «Figura 1: …» under the figure
+  (es and en; other languages take Quarto's words). `crossref:` of yours wins.
+- **A reference to a label nothing carries stops the build**, with its line;
+  so does a labelled figure without a caption (nothing to number).
+
 ## Tables and data
 
 Every table on the page sorts by any column (click a header: ascending,
