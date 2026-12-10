@@ -585,6 +585,11 @@ layout:
   switch, keeping the camera the reader turned. `layout.template` replaces it.
   Numbers use the page's decimal mark. Colour scales stay Plotly's (Viridis
   and the like), which read in both themes.
+- The toolbar, its messages and month names are in the page's `lang` (es, de,
+  fr, it, nl, pt; ca and da get month names, with the toolbar in English).
+- **A plot never uploads its data.** Plotly's "Share chart" button, which posts
+  the figure to its cloud, is always off; `config.showSendToCloud: true` or a
+  `config.plotlyServerURL` stops the build.
 - Leave `width` out: the plot follows its column. Under 600 px its colour bars
   go under the scene. `layout.height` is the plot's height on the page; left
   out, it is 480 px, and on a slide it gives back down to 320 px before the

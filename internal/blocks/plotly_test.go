@@ -66,19 +66,21 @@ func TestPlotStops(t *testing.T) {
 		"sensores": {{"x": 1.0, "y": 2.0, "z": 3.0, "t": "alto"}, {"x": 2.0, "y": 3.0, "z": 4.0, "t": 1.0}},
 	}
 	for src, want := range map[string]string{
-		"data:\n  - {type: bar, x: [a], y: [1]}":                           `"bar" is not 3D`,
-		"data:\n  - {x: [1], y: [1], z: [1]}":                              "has no type",
-		"data:\n  - {type: surface, source: malla, x: x, y: y, z: zz}":     `did you mean "z"`,
-		"data:\n  - {type: surface, source: malla, x: x, y: y, z: z}":      "no row for x=2, y=2",
-		"data:\n  - {type: scatter3d, source: sensores, x: x, y: y, z: t}": "must be numbers",
-		"data:\n  - {type: scatter3d, x: [1, 2], y: [1, 2], z: [1]}":       "z has 1 values",
-		"data:\n  - {type: scatter3d, x: x, y: y, z: z}":                   "needs source:",
-		"data:\n  - {type: surface, z: [[1, 2], [3]]}":                     "row 2 has 1 values",
-		"data:\n  - {type: scatter3d, x: [1], y: [1], z: [1]}\nframes: []": `unknown key "frames"`,
-		"data:\n  - {type: scatter3d, source: nada, x: x, y: y, z: z}":     `no data "nada"`,
-		"data:\n  - {type: scatter3d, x: [~, ~], y: [~, ~], z: [~, ~]}":    "has no values",
-		"data:\n  - {type: surface, x: [1, 2, 3], z: [[1, 2], [3, 4]]}":    "x has 3 values and z is 2×2",
-		"data:\n  - {type: scatter3d, x: [1, a], y: [1, 2], z: [1, 2]}":    "mixes numbers and text",
+		"data:\n  - {type: bar, x: [a], y: [1]}":                                                       `"bar" is not 3D`,
+		"data:\n  - {x: [1], y: [1], z: [1]}":                                                          "has no type",
+		"data:\n  - {type: surface, source: malla, x: x, y: y, z: zz}":                                 `did you mean "z"`,
+		"data:\n  - {type: surface, source: malla, x: x, y: y, z: z}":                                  "no row for x=2, y=2",
+		"data:\n  - {type: scatter3d, source: sensores, x: x, y: y, z: t}":                             "must be numbers",
+		"data:\n  - {type: scatter3d, x: [1, 2], y: [1, 2], z: [1]}":                                   "z has 1 values",
+		"data:\n  - {type: scatter3d, x: x, y: y, z: z}":                                               "needs source:",
+		"data:\n  - {type: surface, z: [[1, 2], [3]]}":                                                 "row 2 has 1 values",
+		"data:\n  - {type: scatter3d, x: [1], y: [1], z: [1]}\nframes: []":                             `unknown key "frames"`,
+		"data:\n  - {type: scatter3d, source: nada, x: x, y: y, z: z}":                                 `no data "nada"`,
+		"data:\n  - {type: scatter3d, x: [~, ~], y: [~, ~], z: [~, ~]}":                                "has no values",
+		"data:\n  - {type: surface, x: [1, 2, 3], z: [[1, 2], [3, 4]]}":                                "x has 3 values and z is 2×2",
+		"data:\n  - {type: scatter3d, x: [1, a], y: [1, 2], z: [1, 2]}":                                "mixes numbers and text",
+		"data:\n  - {type: scatter3d, x: [1], y: [1], z: [1]}\nconfig: {showSendToCloud: true}":        "uploads its data",
+		"data:\n  - {type: scatter3d, x: [1], y: [1], z: [1]}\nconfig: {plotlyServerURL: 'https://x'}": "where plotly uploads",
 	} {
 		r := &Result{data: d, lang: "es"}
 		_, err := r.plot([]byte(src), true, block{kind: "3D plot", n: 1})
@@ -90,6 +92,12 @@ func TestPlotStops(t *testing.T) {
 	r := &Result{data: d, lang: "es"}
 	if _, err := r.plot([]byte("data:\n  - {type: scatter3d, source: sensores, x: x, y: y, z: z, marker: {color: red}}"), true, block{n: 1}); err != nil {
 		t.Errorf("marker.color: red: %v", err)
+	}
+	// plotly.js 4 uploads a figure to its cloud from a toolbar button it
+	// shows by default: every plot goes out with it off.
+	html, err := r.plot([]byte("data:\n  - {type: scatter3d, x: [1], y: [1], z: [1]}"), true, block{n: 1})
+	if err != nil || !strings.Contains(html, `"showSendToCloud":false`) || !strings.Contains(html, `"plotlyServerURL":""`) {
+		t.Errorf("cloud upload not off: %v\n%s", err, html)
 	}
 }
 

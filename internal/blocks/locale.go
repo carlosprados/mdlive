@@ -119,3 +119,35 @@ func usesTime(v any) bool {
 	}
 	return false
 }
+
+//go:embed plotlylocale/*.json
+var plotlyLocales embed.FS
+
+// plotlyLocale is lang's locale as Plotly registers it: the toolbar and its
+// messages from plotly.js's own dictionaries (plotlylocale/, MIT), and month
+// and day names from the tables Vega reads, so a page names a month one way.
+// A Spanish page showed "Zoom in", "Download plot as a png" and "Jan". nil
+// where Plotly's English is right or there is nothing checked to give it;
+// a language with no dictionary upstream (ca, da) keeps the English toolbar.
+func plotlyLocale(lang string) map[string]any {
+	b := base(lang)
+	if b == "" || b == "en" {
+		return nil
+	}
+	dict := map[string]string{}
+	if raw, err := plotlyLocales.ReadFile("plotlylocale/" + b + ".json"); err == nil {
+		if json.Unmarshal(raw, &dict) != nil {
+			return nil
+		}
+	}
+	format := map[string]any{}
+	if t := timeLocale(lang); t != nil {
+		for _, k := range []string{"days", "shortDays", "months", "shortMonths", "date"} {
+			format[k] = t[k]
+		}
+	}
+	if len(dict) == 0 && len(format) == 0 {
+		return nil
+	}
+	return map[string]any{"name": b, "dictionary": dict, "format": format}
+}
