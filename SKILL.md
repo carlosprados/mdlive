@@ -335,6 +335,11 @@ code whose lines light up group by group, one click each (reveal's syntax)
   With `duration:` each slide stays its share of the talk, split between its
   clicks; without, 4 s a click. For a screen that loops the talk, or a page
   that plays it; to record yourself speaking, use a screen recorder.
+  The `::: notes` become subtitles, verbatim: `charla.srt` beside it (what
+  YouTube and LinkedIn take) and a track inside it in the page's `lang`, two
+  lines of 42 at most. A slide whose notes do not read at 15 characters a
+  second is held longer, with a warning. Notes written as stage directions
+  read as such: write them as what you would say.
 - A slide too long for the screen shrinks its text to fit, down to 18 px
   of 26; titles keep their size. Past that, each click brings what it reveals
   into view, a click with nothing left to reveal pages down, ▾ marks more

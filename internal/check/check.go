@@ -415,7 +415,8 @@ func Slides(br *browser.Browser, pageURL string) ([][]byte, error) {
 // Frame is one screen of a talk as a click leaves it, for the video.
 type Frame struct {
 	JPEG  []byte
-	Slide int // 0-based
+	Slide int    // 0-based
+	Notes string // the slide's speaker's notes as text, a paragraph a line; on a video only
 }
 
 // Frames is the talk click by click, at 1920 × 1080 in the dark theme:
@@ -483,7 +484,11 @@ func walk(br *browser.Browser, pageURL string, scale float64, steps bool) ([]Fra
 	}
 	var out []Frame
 	for i := 0; i < n; i++ {
+		var notes string
 		if steps {
+			if err := page.Eval(fmt.Sprintf("__mdlivePresent.notes(%d)", i), &notes, 5*time.Second); err != nil {
+				return nil, err
+			}
 			var k int
 			if err := page.Eval(fmt.Sprintf("__mdlivePresent.steps(%d)", i), &k, 5*time.Second); err != nil {
 				return nil, err
@@ -499,7 +504,7 @@ func walk(br *browser.Browser, pageURL string, scale float64, steps bool) ([]Fra
 				if err != nil {
 					return nil, err
 				}
-				out = append(out, Frame{shot, i})
+				out = append(out, Frame{JPEG: shot, Slide: i, Notes: notes})
 			}
 		}
 		if err := page.Eval(fmt.Sprintf("__mdlivePresent.show(%d)", i), &shown, 5*time.Second); err != nil {
@@ -520,7 +525,7 @@ func walk(br *browser.Browser, pageURL string, scale float64, steps bool) ([]Fra
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, Frame{shot, i})
+			out = append(out, Frame{JPEG: shot, Slide: i, Notes: notes})
 		}
 	}
 	return out, nil

@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -49,6 +50,9 @@ reads offline as slides; mdbrand makes the vector deck from the same source.
 --video also writes the talk as an MP4 beside it (needs ffmpeg): click by
 click, at 1920 × 1080 in the dark theme, no sound. With duration: each slide
 stays its share of the talk, split between its clicks; without, 4 s a click.
+The speaker's notes become its subtitles: charla.srt beside it (for YouTube or
+LinkedIn) and a track inside it in the page's lang; a slide whose notes do not
+read in its time at 15 characters a second is held longer, with a warning.
 For a screen that loops the talk, or a page that plays it.
 
 --work keeps what Quarto read and wrote, for when a page misbehaves.`,
@@ -79,7 +83,8 @@ For a screen that loops the talk, or a page that plays it.
 				if err := writeSlides(cmd, out, shots); err != nil {
 					return err
 				}
-				return writeVideo(cmd, out, frames, d.Duration)
+				lang, _ := d.Meta["lang"].(string)
+				return writeVideo(cmd, out, frames, d.Duration, lang)
 			}
 			if siteDir != "" {
 				if out == "" {
@@ -189,18 +194,38 @@ func writeShared(dir string, files map[string][]byte) (int, error) {
 }
 
 // writeVideo writes the talk click by click beside the page, as .mp4.
-func writeVideo(cmd *cobra.Command, out string, frames []check.Frame, duration float64) error {
+func writeVideo(cmd *cobra.Command, out string, frames []check.Frame, duration float64, lang string) error {
 	if frames == nil {
 		return nil
 	}
 	screens := make([][]byte, len(frames))
 	slides := make([]int, len(frames))
+	notes := map[int]string{}
 	for i, f := range frames {
 		screens[i], slides[i] = f.JPEG, f.Slide
+		if f.Notes != "" {
+			notes[f.Slide] = f.Notes
+		}
 	}
 	times := video.Times(slides, duration)
-	p := strings.TrimSuffix(out, filepath.Ext(out)) + ".mp4"
-	if err := video.Write(screens, times, p); err != nil {
+	stem := strings.TrimSuffix(out, filepath.Ext(out))
+	p := stem + ".mp4"
+	// The speaker's notes are the subtitles of a video that plays without
+	// sound; a slide too short to read them is held longer, not left unread.
+	srt := ""
+	if len(notes) > 0 {
+		var longer []int
+		times, longer = video.Readable(times, slides, notes)
+		if len(longer) > 0 {
+			fmt.Fprintf(cmd.ErrOrStderr(), "warning: slide(s) %s held longer than the talk's pace, so their notes read at %.0f characters a second\n",
+				joinInts(longer), video.CPS)
+		}
+		srt = video.SRT(video.Cues(times, slides, notes))
+		if err := os.WriteFile(stem+".srt", []byte(srt), 0o644); err != nil {
+			return err
+		}
+	}
+	if err := video.Write(screens, times, p, srt, lang); err != nil {
 		return err
 	}
 	total := 0.0
@@ -213,7 +238,18 @@ func writeVideo(cmd *cobra.Command, out string, frames []check.Frame, duration f
 	}
 	secs := int(math.Round(total))
 	fmt.Fprintf(cmd.OutOrStdout(), "%s  (%d screen(s), %d:%02d, %.1f MB)\n", p, len(frames), secs/60, secs%60, float64(fi.Size())/1e6)
+	if srt != "" {
+		fmt.Fprintf(cmd.OutOrStdout(), "%s  (subtitles from the speaker's notes, also inside the video)\n", stem+".srt")
+	}
 	return nil
+}
+
+func joinInts(a []int) string {
+	s := make([]string, len(a))
+	for i, n := range a {
+		s[i] = strconv.Itoa(n)
+	}
+	return strings.Join(s, ", ")
 }
 
 // writeSlides writes the screens of the page presented beside it, as .pdf:
