@@ -540,6 +540,9 @@ syntax is mdbrand's, so the same source makes the PDF figure:
   2026` for `es`; tables for es, ca, de, fr, it, nl, da, pt, and numbers for gl
   and eu. A chart with dates in a language with no month names (gl, eu…) stops
   the build: write the axis labels yourself (`labelExpr`, or a nominal field).
+  A time axis ticks in that language's order and clock too: `4 ene`, `lun 5`,
+  `febrero`, `16:00`; an axis `format`, a `timeUnit` or `labelExpr` of yours
+  is kept.
 - **The brand fills what the spec leaves unset**: series colours
   (`figures.palette`, else primary and link, then hues turned from the
   primary, each held to 3:1 on the theme's ground and 30° apart), axis and

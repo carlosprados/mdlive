@@ -34,3 +34,45 @@ func TestLocalDates(t *testing.T) {
 		}
 	}
 }
+
+// A Spanish week read "ene 04": Vega's ticks are English unless an axis
+// names its own; the author's format, time unit or hidden axis stay.
+func TestTimeAxes(t *testing.T) {
+	spec := map[string]any{"layer": []any{
+		map[string]any{"encoding": map[string]any{
+			"x": map[string]any{"field": "d", "type": "temporal"},
+			"y": map[string]any{"field": "v", "type": "quantitative"},
+		}},
+		map[string]any{"encoding": map[string]any{
+			"x": map[string]any{"field": "d", "type": "temporal", "axis": map[string]any{"format": "%d/%m"}},
+		}},
+		map[string]any{"encoding": map[string]any{
+			"x": map[string]any{"field": "d", "type": "temporal", "timeUnit": "yearmonth"},
+		}},
+		map[string]any{"encoding": map[string]any{
+			"x": map[string]any{"field": "d", "type": "temporal", "axis": nil},
+		}},
+	}}
+	timeAxes(spec, "es-ES")
+	enc := func(i int) map[string]any {
+		return spec["layer"].([]any)[i].(map[string]any)["encoding"].(map[string]any)["x"].(map[string]any)
+	}
+	f, _ := enc(0)["axis"].(map[string]any)["format"].(map[string]any)
+	if f == nil || f["week"] != "%-d %b" || f["hours"] != "%H:%M" {
+		t.Errorf("plain temporal axis: %v", enc(0)["axis"])
+	}
+	if enc(1)["axis"].(map[string]any)["format"] != "%d/%m" {
+		t.Errorf("author's format replaced")
+	}
+	if enc(2)["axis"] != nil {
+		t.Errorf("time unit axis given a format")
+	}
+	if enc(3)["axis"] != nil {
+		t.Errorf("hidden axis drawn")
+	}
+	en := map[string]any{"encoding": map[string]any{"x": map[string]any{"field": "d", "type": "temporal"}}}
+	timeAxes(en, "en")
+	if en["encoding"].(map[string]any)["x"].(map[string]any)["axis"] != nil {
+		t.Errorf("English axis changed")
+	}
+}
