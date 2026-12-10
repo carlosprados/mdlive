@@ -111,3 +111,24 @@ func refPrefixes(meta map[string]any) map[string]any {
 	}
 	return out
 }
+
+var eqLabelRe = regexp.MustCompile(`\{#eq[:-]([\w-]+)`)
+
+// deckEquations stops an equation label in a talk: mdbrand numbers nothing
+// in a deck, and stops {#eq:x} there, so the same source built as a page and
+// not as a PDF. Figure, table and section labels pass, as in mdbrand.
+func deckEquations(body string, first int) error {
+	code := mdtext.Protected(body)
+	var lines []string
+	for _, m := range eqLabelRe.FindAllStringSubmatchIndex(body, -1) {
+		if mdtext.Inside(code, m[0]) {
+			continue
+		}
+		lines = append(lines, fmt.Sprintf("line %d: {#eq:%s}", first+strings.Count(body[:m[0]], "\n"), body[m[2]:m[3]]))
+	}
+	if len(lines) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%s labels an equation, and a deck numbers none: it would print beside the formula as written in the PDF. Fix: take the label out and write the formula's reference out (\"the energy equation\"), or build it as a report or note",
+		strings.Join(lines, ", "))
+}

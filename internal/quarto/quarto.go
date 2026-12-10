@@ -68,6 +68,11 @@ func Render(o Options) (string, error) {
 	if err := WordClasses(string(o.Doc.Body), named, o.Doc.BodyLine); err != nil {
 		return "", fmt.Errorf("%s: %w", o.Doc.Path, err)
 	}
+	if o.Doc.Deck {
+		if err := deckEquations(string(o.Doc.Body), o.Doc.BodyLine); err != nil {
+			return "", fmt.Errorf("%s: %w", o.Doc.Path, err)
+		}
+	}
 	logo := ""
 	if o.Brand.Logo != "" {
 		logo = "logo" + filepath.Ext(o.Brand.Logo)

@@ -43,3 +43,16 @@ func TestRefPrefixes(t *testing.T) {
 		t.Errorf("de got words nobody checked")
 	}
 }
+
+// A deck's {#eq:x} builds as a page and stops as a PDF: mdlive stops too,
+// by line, and leaves code and the other labels alone.
+func TestDeckEquations(t *testing.T) {
+	body := "## Uno\n\n$$E = mc^2$$ {#eq:energia}\n\n![x](y.png){#fig:x}\n\n```md\n$$a$$ {#eq:ejemplo}\n```\n"
+	err := deckEquations(body, 5)
+	if err == nil || !strings.Contains(err.Error(), "line 7: {#eq:energia} labels an equation") || strings.Contains(err.Error(), "ejemplo") {
+		t.Errorf("err = %v", err)
+	}
+	if deckEquations("![x](y.png){#fig:x}\n\n: T {#tbl:t}\n", 1) != nil {
+		t.Errorf("figure or table label stopped a deck")
+	}
+}
