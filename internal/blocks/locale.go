@@ -124,11 +124,11 @@ func usesTime(v any) bool {
 var plotlyLocales embed.FS
 
 // plotlyLocale is lang's locale as Plotly registers it: the toolbar and its
-// messages from plotly.js's own dictionaries (plotlylocale/, MIT), and month
+// messages from plotly.js's own dictionaries (plotlylocale/, MIT; ca and da,
+// which plotly.js lacks, are mdlive's own, on the same keys), and month
 // and day names from the tables Vega reads, so a page names a month one way.
 // A Spanish page showed "Zoom in", "Download plot as a png" and "Jan". nil
-// where Plotly's English is right or there is nothing checked to give it;
-// a language with no dictionary upstream (ca, da) keeps the English toolbar.
+// where Plotly's English is right or there is nothing checked to give it.
 func plotlyLocale(lang string) map[string]any {
 	b := base(lang)
 	if b == "" || b == "en" {
