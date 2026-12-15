@@ -441,7 +441,9 @@ La @fig:flujo resume el paso de una lectura y la [@tbl:nodos] da las cifras.
   (en, es, de, fr, it, pt, pt-BR, ca, nl: «Abbildung 1», «tableau 1»; other
   languages take Quarto's words). `crossref:` of yours wins.
 - **A reference to a label nothing carries stops the build**, with its line;
-  so does a labelled figure without a caption (nothing to number).
+  so does a labelled figure without a caption (nothing to number), and an
+  `@sec:x` to a section with no number: add `numbersections: true`, take
+  `{-}`/`.unnumbered` off its heading, or name the section in words.
 
 ## Formulas
 

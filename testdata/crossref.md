@@ -1,6 +1,7 @@
 ---
 title: Referencias cruzadas
 lang: es
+numbersections: true
 ---
 
 # Introducción {#sec:intro}
