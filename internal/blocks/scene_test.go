@@ -114,3 +114,20 @@ func TestStepParam(t *testing.T) {
 		t.Error("a param step with no steps=N passed")
 	}
 }
+
+// A tempo out of range, or a word, would play a scene the room cannot follow
+// or skip it unseen; it stops instead.
+func TestSpeed(t *testing.T) {
+	for _, c := range []struct {
+		in   any
+		want float64
+	}{{0.5, 0.5}, {2, 2}, {"0.6", 0.6}, {0.25, 0.25}, {4, 4}, {0.1, 0}, {5, 0}, {"lento", 0}, {nil, 0}} {
+		got, err := speedOf(c.in)
+		if c.want == 0 && err == nil || c.want != 0 && (err != nil || got != c.want) {
+			t.Errorf("speedOf(%v) = %v, %v; want %v", c.in, got, err, c.want)
+		}
+	}
+	if _, err := terminal([]byte("$ ls\n"), map[string]string{"speed": "9"}, block{}); err == nil || !strings.Contains(err.Error(), "0.25 to 4") {
+		t.Errorf("terminal speed=9: %v", err)
+	}
+}

@@ -22,6 +22,7 @@ steps:
     say: "El cliente pide sus lecturas y la respuesta vuelve por el mismo camino"
     log: "09:40 cliente 198.51.100.4 → /lecturas 200"
   - packet: {from: intruso, to: fw, label: "SYN", outcome: blocked}
+    speed: 0.5
     focus: [intruso, fw]
     say: "Una IP fuera de la lista: el cortafuegos la corta sin responder"
     log: "09:41 intruso 203.0.113.7 denegado: origen no permitido"
@@ -74,6 +75,7 @@ d2: |
     db -> api: filas
     api -> cliente: 200 OK
   }
+speed: 0.8
 steps:
   - show: ["flujo.cliente -> flujo.api"]
     packet: {from: flujo.cliente, to: flujo.api, label: "GET"}
@@ -106,7 +108,7 @@ steps:
 
 ## Un terminal
 
-```terminal title="demo"
+```terminal title="demo" speed=0.7
 $ mdlive build informe.md
 informe.html  (2.3 MB, brand none)
 $ mdlive serve informe.md
