@@ -316,6 +316,18 @@ func checkSlides(page *browser.Page) (problems, warnings []string, err error) {
 		if err := page.Eval("__mdlivePresent.fit()", &f, 5*time.Second); err != nil {
 			return nil, nil, err
 		}
+		if f.Pages > 1 {
+			var cuts []struct {
+				Page int
+				Text string
+			}
+			if err := page.Eval("__mdlivePresent.cuts()", &cuts, 10*time.Second); err != nil {
+				return nil, nil, err
+			}
+			for _, c := range cuts {
+				problems = append(problems, fmt.Sprintf("slide %d %q, presented, starts its page %d cutting %q: the room reads half a line. This is mdlive's paging, not the document: report it; meanwhile split the slide with another ##, so it takes one screen", i+1, title, c.Page, c.Text))
+			}
+		}
 		if !deck {
 			if f.Pages > MaxPages {
 				long = append(long, fmt.Sprintf("%d %q (%d)", i+1, title, f.Pages))

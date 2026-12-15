@@ -1016,6 +1016,38 @@
       return f;
     },
     exit: function () { exit(); return true; },
+    // cuts walks the pages of the slide shown and measures what paginate
+    // promises: no line, row or item cut at the top of a page, and no row
+    // half under its table's stuck header. A unit taller than most of the
+    // screen pages by stride and is left out. Each cut: its page and text.
+    cuts: function () {
+      var out = [], s0 = main.scrollTop, view = main.clientHeight;
+      for (var j = 1; j < pages.length; j++) {
+        main.scrollTop = pages[j];
+        var box = main.getBoundingClientRect(), k = box.height / main.offsetHeight || 1;
+        main.querySelectorAll(UNITS).forEach(function (el) {
+          if (el.tagName !== "TR" && el.closest("tr")) return;
+          var r = el.getBoundingClientRect();
+          if (!r.height || r.height / k > view * 0.6) return;
+          // Inside a figure taller than the screen, a cut is the only way
+          // to show it; a label inside a drawing is not a line of text.
+          var whole = el.parentElement && el.parentElement.closest("figure, [data-mdlive-block]");
+          if (whole && whole.getBoundingClientRect().height / k > view * 0.6) return;
+          if (el.closest("svg")) return;
+          // Only the innermost: a list cut between its items is right.
+          if (el.querySelector(UNITS.replace(/, /g, ",").split(",").filter(function (u) { return u !== "img"; }).join(","))) return;
+          var line = box.top, h = el.tagName === "TR" && el.closest("table").tHead;
+          if (h && !h.contains(el)) {
+            // The cells stick, not the thead: its own box stays where it was.
+            var hr = (h.querySelector("th, td") || h).getBoundingClientRect();
+            if (hr.bottom > box.top && hr.top < box.bottom) line = Math.max(line, hr.bottom);
+          }
+          if (r.top < line - 1 && r.bottom > line + 3) out.push({ page: j + 1, text: (el.textContent || el.tagName).trim().replace(/\s+/g, " ").slice(0, 50) });
+        });
+      }
+      main.scrollTop = s0;
+      return out;
+    },
     // For the slides' PDF: the j-th page of the slide shown, without the
     // marks and counters that only make sense on a live screen.
     page: function (j) {

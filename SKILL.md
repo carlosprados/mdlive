@@ -347,6 +347,9 @@ code whose lines light up group by group, one click each (reveal's syntax)
   breaks between rows, paragraphs and items, never across one; a long
   table's header stays on top while its rows scroll; going back from the
   next slide opens this one at its end.
+  The check walks every page of every slide presented and stops if one
+  starts with a line, a row or an item cut at its top, or a row half under
+  the stuck header (a figure taller than the screen is cut by necessity).
 - **In a talk (`style: slides`), a slide that does not fit 1280 × 720 even at
   18 px, with every step shown, stops the build**, by number, title and
   pixels; one that fits only shrunk warns with its size. Fix either by
