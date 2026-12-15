@@ -26,6 +26,11 @@
   // ---- a scene ----
   function Scene(fig) {
     var play = JSON.parse(fig.querySelector('script[type="application/json"]').textContent);
+    // tempo divides every duration of the step playing: the scene's speed
+    // times the step's own. CSS fades read it too.
+    var tempo = 1;
+    function setTempo(st) { tempo = (play.speed || 1) * (st && st.speed || 1); fig.style.setProperty("--mdlive-tempo", tempo); }
+    function pause(ms, run) { return wait(ms / tempo, run); }
     var say = fig.querySelector(".mdlive-scene-say"), log = fig.querySelector(".mdlive-scene-log");
     var steps = play.steps, hidden0 = play.hidden || [];
     // The state after k steps: what lasts (shown, states, counts, log, board,
@@ -193,7 +198,7 @@
         if (tag) { layer.removeChild(tag); tag = null; }
         if (!path) { i++; return hop(); }
         var text = labels && labels[i];
-        var dur = Math.max(450, Math.min(1300, path.len * 2.2)) / speed, t0 = null;
+        var dur = Math.max(450, Math.min(1300, path.len * 2.2)) / speed / tempo, t0 = null;
         return new Promise(function (done) {
           function frame(now) {
             if (!run.alive()) { done(); return; }
@@ -218,7 +223,7 @@
     function packet(svg, p, speed, run) {
       return travel(svg, p.hops, p.labels, "go", speed, run).then(function (g) {
         if (!run.alive()) return;
-        if (p.outcome === "blocked") { g.setAttribute("class", "mdlive-packet mdlive-tone-ko mdlive-fade"); return wait(450, run); }
+        if (p.outcome === "blocked") { g.setAttribute("class", "mdlive-packet mdlive-tone-ko mdlive-fade"); return pause(450, run); }
         if (p.outcome === "rejected") {
           g.parentNode.removeChild(g);
           var r = reversed(p);
@@ -226,13 +231,13 @@
         }
         g.setAttribute("class", "mdlive-packet mdlive-tone-ok");
         if (p.reply) {
-          return wait(250, run).then(function () {
+          return pause(250, run).then(function () {
             g.parentNode && g.parentNode.removeChild(g);
             var r = reversed(p), back = r.hops.map(function () { return p.reply; });
             return travel(svg, r.hops, back, "ok", speed, run).then(function (h) { h.parentNode && h.parentNode.removeChild(h); });
           });
         }
-        return wait(300, run).then(function () { g.parentNode && g.parentNode.removeChild(g); });
+        return pause(300, run).then(function () { g.parentNode && g.parentNode.removeChild(g); });
       });
     }
     // zoomTo frames the parts named (the whole diagram for none), kept to
@@ -263,7 +268,7 @@
         function frame(now) {
           if (!run.alive()) { done(); return; }
           if (t0 === null) t0 = now;
-          var t = Math.min(1, (now - t0) / 700), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+          var t = Math.min(1, (now - t0) / (700 / tempo)), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
           svg.setAttribute("viewBox", from.map(function (f, i) { return f + (target[i] - f) * e; }).join(" "));
           if (t < 1) requestAnimationFrame(frame); else done();
         }
@@ -273,13 +278,14 @@
     // animate runs step k from the state of k - 1 and ends on apply(k).
     function animate(k, run) {
       var before = state(k - 1), st = steps[k - 1];
+      setTempo(st);
       var svg = apply(k - 1);
       var zoom = null;
       if (st.zoomSet) zoom = st.zoom && st.zoom.length ? st.zoom : null; else zoom = before.zoom;
       if (st.board != null && st.board !== before.board) {
         svg = apply(k, true);
         svg.parentElement.classList.add("mdlive-board-in");
-        setTimeout(function () { svg.parentElement.classList.remove("mdlive-board-in"); }, 500);
+        setTimeout(function () { svg.parentElement.classList.remove("mdlive-board-in"); }, 500 / tempo);
         return Promise.resolve(run.alive() && runPackets(svg, st, before, run));
       }
       var moveAt = st.at && before.at && st.at !== before.at ? [before.at, st.at] : null;
@@ -325,7 +331,7 @@
         return chain.then(function () {
           if (st.count) { count(counts, st.count, 1); cpill(); }
           n++;
-          if (n < times && run.alive()) return wait(120, run).then(once);
+          if (n < times && run.alive()) return pause(120, run).then(once);
         });
       }
       return once();
@@ -334,7 +340,7 @@
     // a later step: then its start is a near-empty box, and it opens at its
     // end, the whole diagram, with the bar to tell it again.
     return {
-      n: steps.length, start: hidden0.length ? "end" : 0,
+      n: steps.length, start: hidden0.length ? "end" : 0, speed: play.speed || 1,
       apply: function (k) { apply(k); },
       animate: function (k, run) { return animate(k, run).then(function () { if (run.alive()) apply(k); }); }
     };
@@ -366,12 +372,12 @@
       return null;
     }
     return {
-      n: t.entries.length, start: "end",
+      n: t.entries.length, start: "end", speed: t.speed || 1,
       apply: function (k) { draw(k, false); screen.scrollTop = screen.scrollHeight; },
       animate: function (k, run) {
         var e = t.entries[k - 1], cmd = draw(k, true), i = 0;
         var cur = line(" ", "mdlive-terminal-cursor");
-        var per = Math.min(45, 1400 / Math.max(1, e.cmd.length));
+        var sp = t.speed || 1, per = Math.min(45, 1400 / Math.max(1, e.cmd.length)) / sp;
         return new Promise(function (done) {
           (function type() {
             if (!run.alive()) return done();
@@ -379,7 +385,7 @@
             screen.scrollTop = screen.scrollHeight;
             if (i < e.cmd.length) setTimeout(type, per); else done();
           })();
-        }).then(function () { return wait(250, run); }).then(function () {
+        }).then(function () { return wait(250 / sp, run); }).then(function () {
           if (!run.alive()) return;
           cur.parentNode.removeChild(cur);
           cmd.textContent = e.cmd + "\n";
@@ -389,7 +395,7 @@
               if (!run.alive() || j >= e.out.length) return done();
               line(e.out[j++] + "\n");
               screen.scrollTop = screen.scrollHeight;
-              setTimeout(out, 70);
+              setTimeout(out, 70 / sp);
             })();
           });
         }).then(function () { if (run.alive()) { draw(k, false); screen.scrollTop = screen.scrollHeight; } });
@@ -410,7 +416,7 @@
   // ---- stepping, on the page and in a talk ----
   function make(fig) {
     var impl = fig.classList.contains("mdlive-scene") ? Scene(fig) : fig.classList.contains("mdlive-terminal") ? Terminal(fig) : Chart(fig);
-    var s = { fig: fig, impl: impl, n: impl.n, k: 0, gen: 0, playing: false };
+    var s = { fig: fig, impl: impl, n: impl.n, k: 0, gen: 0, playing: false, speed: impl.speed || 1 };
     s.home = impl.start === "end" ? impl.n : 0;
     s.go = function (k, moving) {
       k = Math.max(0, Math.min(s.n, k));
@@ -474,8 +480,8 @@
     var mine = ++s.gen;
     var loop = function () {
       if (!s.playing) return;
-      if (s.k >= s.n) { setTimeout(function () { if (s.playing) { s.go(0); setTimeout(loop, 900); } }, 2600); return; }
-      s.go(s.k + 1, true).then(function () { if (s.playing) setTimeout(loop, 1700); });
+      if (s.k >= s.n) { setTimeout(function () { if (s.playing) { s.go(0); setTimeout(loop, 900 / s.speed); } }, 2600 / s.speed); return; }
+      s.go(s.k + 1, true).then(function () { if (s.playing) setTimeout(loop, 1700 / s.speed); });
     };
     if (s.k >= s.n) s.go(0);
     void mine;
@@ -521,7 +527,7 @@
 /* On a slide a scene is what the room looks at: as wide as the slide, up to
    400 px tall of its 720, its shape kept. On the page it keeps d2's size. */
 body.mdlive-present .mdlive-scene .mdlive-board > svg { width: min(100%, calc(var(--mdlive-ar, 2) * 400px)) !important; height: auto !important; }
-.mdlive-scene .mdlive-part { transition: opacity .35s ease; }
+.mdlive-scene .mdlive-part { transition: opacity calc(.35s / var(--mdlive-tempo, 1)) ease; }
 .mdlive-calm .mdlive-part, .mdlive-calm .mdlive-fade { transition: none !important; }
 .mdlive-scene .mdlive-gone { opacity: 0 !important; pointer-events: none; }
 .mdlive-scene svg.mdlive-dimmed .mdlive-part:not(.mdlive-focus), .mdlive-scene .mdlive-part.mdlive-dim { opacity: .18; }
@@ -542,10 +548,10 @@ body.mdlive-present .mdlive-scene .mdlive-board > svg { width: min(100%, calc(va
 .mdlive-scene .mdlive-tone-go circle { fill: var(--mdlive-brand); }
 .mdlive-scene .mdlive-tone-ok circle { fill: var(--mdlive-word-ok); }
 .mdlive-scene .mdlive-tone-ko circle { fill: var(--mdlive-word-ko); }
-.mdlive-scene .mdlive-fade { transition: opacity .6s ease .3s; opacity: .35; }
+.mdlive-scene .mdlive-fade { transition: opacity calc(.6s / var(--mdlive-tempo, 1)) ease calc(.3s / var(--mdlive-tempo, 1)); opacity: .35; }
 .mdlive-scene .mdlive-mark path { fill: none; stroke: var(--mdlive-ground); stroke-width: 2.6px; stroke-linecap: round; stroke-linejoin: round; }
 .mdlive-scene .mdlive-ring { fill: none; stroke: var(--mdlive-word-accent); stroke-width: 3px; vector-effect: non-scaling-stroke; }
-.mdlive-scene .mdlive-board-in { animation: mdlive-board-in .45s ease; }
+.mdlive-scene .mdlive-board-in { animation: mdlive-board-in calc(.45s / var(--mdlive-tempo, 1)) ease; }
 @keyframes mdlive-board-in { from { opacity: .2; } to { opacity: 1; } }
 .mdlive-scene-say { text-align: center; font-weight: 600; margin: .4rem 0 0; min-height: 1.5em; }
 .mdlive-scene-say[hidden] { display: block !important; visibility: hidden; }

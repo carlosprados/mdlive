@@ -760,7 +760,11 @@ What a step can do, any number of these at once:
 | `at: a` | a ring marks the current state, and walks the arrow to the next (a state machine) | from then on |
 | `board: name` / `board: root` | switch to a d2 layer or scenario: before and after | from then on |
 | `repeat: 5` | the step's packets five times, fast (a brute force) | the step |
+| `speed: 0.5` | this step at half speed (a slow motion for the moment that matters); `2` double | the step |
 
+- **The tempo:** `speed: 0.7` beside `d2:` slows the whole scene (packets,
+  camera, fades and the page's ▶); a step's own `speed:` multiplies it. From
+  0.25 to 4; anything else stops the build.
 - **Names are d2's ids,** a nested one in full (`red.fw`); an arrow is
   `"a -> b"`. A name that is not in the diagram stops the build with the one
   meant ("did you mean"); so does a packet between two shapes no arrow joins
@@ -790,7 +794,8 @@ serving http://127.0.0.1:20431/
 
 Each command is typed on its click and its output follows: a live demo that
 cannot fail in front of the room, with nothing run. On the page it shows
-whole, with the bar to replay it. Another prompt: `prompt="PS>"`.
+whole, with the bar to replay it. Another prompt: `prompt="PS>"`; slower
+typing: `speed=0.6`.
 
 ## Diagrams: Mermaid
 

@@ -27,6 +27,13 @@ func terminal(raw []byte, attrs map[string]string, b block) (string, error) {
 			prompt += " "
 		}
 	}
+	speed := 0.0
+	if v, ok := attrs["speed"]; ok {
+		var err error
+		if speed, err = speedOf(v); err != nil {
+			return "", fmt.Errorf("%s: %w", b, err)
+		}
+	}
 	var entries []termEntry
 	head := []string{} // output before the first command: a banner
 	for _, line := range strings.Split(strings.TrimRight(string(raw), "\n"), "\n") {
@@ -46,7 +53,7 @@ func terminal(raw []byte, attrs map[string]string, b block) (string, error) {
 		return "", fmt.Errorf("%s has no command: a line that starts with %q is one, and the lines under it its output (another prompt: ```terminal prompt=\"PS>\")", b, prompt)
 	}
 	title := attrs["title"]
-	js, err := json.Marshal(map[string]any{"prompt": prompt, "head": head, "entries": entries})
+	js, err := json.Marshal(map[string]any{"prompt": prompt, "head": head, "entries": entries, "speed": speed})
 	if err != nil {
 		return "", err
 	}

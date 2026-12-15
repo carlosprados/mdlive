@@ -28,7 +28,7 @@ import (
 // the scene's last state.
 
 // sceneKeys are a step's keys, for "did you mean".
-var sceneKeys = []string{"packet", "focus", "dim", "highlight", "show", "hide", "state", "badge", "count", "log", "say", "zoom", "at", "board", "repeat"}
+var sceneKeys = []string{"packet", "focus", "dim", "highlight", "show", "hide", "state", "badge", "count", "log", "say", "zoom", "at", "board", "repeat", "speed"}
 
 var nodeStates = []string{"down", "degraded", "off", "ok"}
 
@@ -243,6 +243,7 @@ type sceneStep struct {
 	At        string            `json:"at,omitempty"`
 	Board     *int              `json:"board,omitempty"`
 	Repeat    int               `json:"repeat,omitempty"`
+	Speed     float64           `json:"speed,omitempty"`
 }
 
 type sceneEdge struct {
@@ -254,6 +255,7 @@ type scenePlay struct {
 	Boards []string             `json:"boards"`
 	Edges  map[string]sceneEdge `json:"edges"` // a connection's class → its ends' classes
 	Steps  []sceneStep          `json:"steps"`
+	Speed  float64              `json:"speed,omitempty"`
 	Hidden []string             `json:"hidden"` // what a later step shows: hidden at first
 }
 
@@ -268,8 +270,8 @@ func (r *Result) scene(raw []byte, dir string, b block) (string, error) {
 		return "", err
 	}
 	for k := range spec {
-		if k != "d2" && k != "diagram" && k != "steps" {
-			return "", fmt.Errorf("%s: unknown key %q%s; a scene has d2: (or diagram: file.d2) and steps:", b, k, didYouMean(k, []string{"d2", "diagram", "steps"}))
+		if k != "d2" && k != "diagram" && k != "steps" && k != "speed" {
+			return "", fmt.Errorf("%s: unknown key %q%s; a scene has d2: (or diagram: file.d2), steps: and speed:", b, k, didYouMean(k, []string{"d2", "diagram", "steps", "speed"}))
 		}
 	}
 	rawSteps, ok := spec["steps"].([]any)
@@ -304,6 +306,11 @@ func (r *Result) scene(raw []byte, dir string, b block) (string, error) {
 		return "", err
 	}
 	play.Boards = boardNames
+	if v, ok := spec["speed"]; ok {
+		if play.Speed, err = speedOf(v); err != nil {
+			return "", fmt.Errorf("%s: %w", b, err)
+		}
+	}
 	return sceneFigure(b, play, boardNames, svgs)
 }
 
@@ -359,6 +366,27 @@ func anyList(v any) []any {
 func intOf(v any) (int, bool) {
 	n, ok := v.(int)
 	return n, ok
+}
+
+// speedOf is a tempo: 0.5 plays at half speed, 2 at double. Out of 0.25-4
+// a packet either crawls past the room's patience or is gone unseen.
+func speedOf(v any) (float64, error) {
+	var f float64
+	switch x := v.(type) {
+	case int:
+		f = float64(x)
+	case float64:
+		f = x
+	case string:
+		var err error
+		if f, err = strconv.ParseFloat(x, 64); err != nil {
+			f = 0
+		}
+	}
+	if f < 0.25 || f > 4 {
+		return 0, fmt.Errorf("speed: %v is no tempo: give 0.25 to 4 (0.5 half speed, 2 double)", v)
+	}
+	return f, nil
 }
 
 // sceneSteps turns the steps as written into what the page plays, checking
@@ -499,6 +527,8 @@ func sceneSteps(raw []any, boards []d2Board, b block) (scenePlay, error) {
 				s, _ := v.(string)
 				st.At, err = bd.node(s)
 			case "board":
+			case "speed":
+				st.Speed, err = speedOf(v)
 			case "repeat":
 				n, ok := intOf(v)
 				if !ok || n < 1 || n > 20 {
