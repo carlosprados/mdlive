@@ -156,6 +156,59 @@ func deckEquations(body string, first int) error {
 		strings.Join(lines, ", "))
 }
 
+var (
+	// secRefRe is a reference to a section, its last character not the
+	// sentence's full stop; Quarto's own @sec-x too.
+	secRefRe = regexp.MustCompile(`(^|[^\w.@])@sec[:-]([\w:.-]*\w)`)
+	// unnumberedHeadRe is a heading labelled and kept out of the numbering.
+	unnumberedHeadRe = regexp.MustCompile(`(?m)^#{1,6} .*\{[^}\n]*#sec[:-]([\w:.-]*\w)[^}\n]*(?:\.unnumbered|\s-)[^}\n]*\}\s*$|^#{1,6} .*\{[^}\n]*(?:\.unnumbered|-\s)[^}\n]*#sec[:-]([\w:.-]*\w)[^}\n]*\}\s*$`)
+)
+
+// unnumberedSections stops a reference to a section that has no number.
+// Without numbersections Quarto still wrote «sección 1» where no heading
+// shows a 1, and a heading marked {-} stopped saying it did not exist;
+// mdbrand's PDF printed a bare «sección». mdbrand stops both, in these
+// words; a thesis numbers itself.
+func unnumberedSections(meta map[string]any, body string, first int) error {
+	if style(meta) == "thesis" {
+		return nil
+	}
+	numbered := truthy(meta["numbersections"]) || truthy(meta["number-sections"])
+	code := mdtext.Protected(body)
+	off := map[string]bool{}
+	for _, m := range unnumberedHeadRe.FindAllStringSubmatch(body, -1) {
+		off[m[1]+m[2]] = true
+	}
+	for _, m := range secRefRe.FindAllStringSubmatchIndex(body, -1) {
+		id := body[m[4]:m[5]]
+		if mdtext.Inside(code, m[0]) || (numbered && !off[id]) {
+			continue
+		}
+		why, fix := "this document's sections are not numbered", "Number them with numbersections: true in the front matter"
+		if numbered {
+			why, fix = "that heading is kept out of the numbering", "Take {-} or .unnumbered off the heading"
+		}
+		return fmt.Errorf("line %d: @sec:%s refers to a section, and %s:\nit would print as a bare word with no number. %s, or name the section in words",
+			first+strings.Count(body[:m[0]], "\n"), id, why, fix)
+	}
+	return nil
+}
+
+func truthy(v any) bool { b, _ := v.(bool); return b }
+
+// style is the document's style: under mdlive or mdbrand, mdlive's winning.
+func style(meta map[string]any) string {
+	s := ""
+	for _, key := range []string{"mdbrand", "mdlive"} {
+		if m, ok := meta[key].(map[string]any); ok {
+			if v, ok := m["style"].(string); ok && v != "" {
+				s = v
+			}
+		}
+	}
+	return s
+}
+
 var bareImageRe = regexp.MustCompile(`!\[\s*\]\([^)]*\)\{#fig[:-]([\w-]+)`)
 
 // uncaptionedImages stops a labelled picture with nothing between its

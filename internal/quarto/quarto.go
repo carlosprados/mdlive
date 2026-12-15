@@ -71,6 +71,9 @@ func Render(o Options) (string, error) {
 	if err := uncaptionedImages(string(o.Doc.Body), o.Doc.BodyLine); err != nil {
 		return "", fmt.Errorf("%s: %w", o.Doc.Path, err)
 	}
+	if err := unnumberedSections(o.Doc.Meta, string(o.Doc.Body), o.Doc.BodyLine); err != nil {
+		return "", fmt.Errorf("%s %w", o.Doc.Path, err)
+	}
 	if o.Doc.Deck {
 		if err := deckEquations(string(o.Doc.Body), o.Doc.BodyLine); err != nil {
 			return "", fmt.Errorf("%s: %w", o.Doc.Path, err)

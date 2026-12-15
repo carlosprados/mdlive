@@ -80,3 +80,22 @@ func TestUncaptionedImages(t *testing.T) {
 		t.Errorf("a captioned figure stopped")
 	}
 }
+
+// «sección 1» where no heading shows a 1: mdbrand stops it, so mdlive does.
+func TestUnnumberedSections(t *testing.T) {
+	body := "## Intro {#sec:intro}\n\n## Anexo {#sec:anexo .unnumbered}\n\nVer @sec:intro.\n\n`@sec:codigo`\n"
+	err := unnumberedSections(map[string]any{}, body, 3)
+	if err == nil || !strings.Contains(err.Error(), "line 7: @sec:intro refers to a section, and this document's sections are not numbered") {
+		t.Errorf("unnumbered document: %v", err)
+	}
+	if err := unnumberedSections(map[string]any{"numbersections": true}, body, 3); err != nil {
+		t.Errorf("numbered document stopped: %v", err)
+	}
+	err = unnumberedSections(map[string]any{"number-sections": true}, body+"Y @sec-anexo.\n", 3)
+	if err == nil || !strings.Contains(err.Error(), "line 10: @sec:anexo") || !strings.Contains(err.Error(), "kept out of the numbering") {
+		t.Errorf("unnumbered heading: %v", err)
+	}
+	if err := unnumberedSections(map[string]any{"mdbrand": map[string]any{"style": "thesis"}}, body, 3); err != nil {
+		t.Errorf("a thesis stopped: %v", err)
+	}
+}
