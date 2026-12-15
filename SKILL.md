@@ -333,7 +333,8 @@ code whose lines light up group by group, one click each (reveal's syntax)
 - **`--video`** writes the talk as an MP4 beside the page (needs ffmpeg):
   every click, 1920 × 1080, dark theme, no sound, no counter or toolbars.
   With `duration:` each slide stays its share of the talk, split between its
-  clicks; without, 4 s a click. For a screen that loops the talk, or a page
+  clicks; without, 4 s a click. A scene's or a terminal's click plays its
+  motion first, as in the room. For a screen that loops the talk, or a page
   that plays it; to record yourself speaking, use a screen recorder.
   The `::: notes` become subtitles, verbatim: `charla.srt` beside it (what
   YouTube and LinkedIn take) and a track inside it in the page's `lang`, two
@@ -781,7 +782,9 @@ What a step can do, any number of these at once:
 - The colours are the brand's: `ok`/`ko` of `colors.named`, the accent, the
   text on its surface; the check measures every step's words in both themes.
 - Motion is skipped (each step lands at its end) for a reader who asks the
-  system for less motion, in `--video` and in the check.
+  system for less motion, and in the check. `--video` films it: the packet
+  travels, the command is typed, at the talk's pace, on top of the click's
+  own time on screen.
 - **mdbrand** prints the diagram as written: the PDF is the scene at rest.
 
 ## A terminal replayed

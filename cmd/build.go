@@ -201,25 +201,24 @@ func writeVideo(cmd *cobra.Command, out string, frames []check.Frame, duration f
 	screens := make([][]byte, len(frames))
 	slides := make([]int, len(frames))
 	notes := map[int]string{}
+	holds := make([]float64, len(frames))
 	for i, f := range frames {
-		screens[i], slides[i] = f.JPEG, f.Slide
+		screens[i], slides[i], holds[i] = f.JPEG, f.Slide, f.Hold
 		if f.Notes != "" {
 			notes[f.Slide] = f.Notes
 		}
 	}
-	times := video.Times(slides, duration)
 	stem := strings.TrimSuffix(out, filepath.Ext(out))
 	p := stem + ".mp4"
 	// The speaker's notes are the subtitles of a video that plays without
 	// sound; a slide too short to read them is held longer, not left unread.
 	srt := ""
+	times, longer := video.Paced(holds, slides, duration, notes)
+	if len(longer) > 0 {
+		fmt.Fprintf(cmd.ErrOrStderr(), "warning: slide(s) %s held longer than the talk's pace, so their notes read at %.0f characters a second\n",
+			joinInts(longer), video.CPS)
+	}
 	if len(notes) > 0 {
-		var longer []int
-		times, longer = video.Readable(times, slides, notes)
-		if len(longer) > 0 {
-			fmt.Fprintf(cmd.ErrOrStderr(), "warning: slide(s) %s held longer than the talk's pace, so their notes read at %.0f characters a second\n",
-				joinInts(longer), video.CPS)
-		}
 		srt = video.SRT(video.Cues(times, slides, notes))
 		if err := os.WriteFile(stem+".srt", []byte(srt), 0o644); err != nil {
 			return err

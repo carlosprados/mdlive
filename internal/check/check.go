@@ -440,9 +440,16 @@ func Slides(br *browser.Browser, pageURL string) ([][]byte, error) {
 // Frame is one screen of a talk as a click leaves it, for the video.
 type Frame struct {
 	JPEG  []byte
-	Slide int    // 0-based
-	Notes string // the slide's speaker's notes as text, a paragraph a line; on a video only
+	Slide int     // 0-based
+	Notes string  // the slide's speaker's notes as text, a paragraph a line; on a video only
+	Hold  float64 // seconds on screen when the frame is motion filmed; 0: paced by the talk
 }
+
+// FilmSlow is how much slower a click's motion plays while it is filmed: a
+// screenshot takes tens of milliseconds, and at full speed a packet would
+// jump across the slide in three frames. Each frame is held 1/FilmSlow of
+// the time it was on screen, so the video moves at the talk's own pace.
+const FilmSlow = 3
 
 // Frames is the talk click by click, at 1920 × 1080 in the dark theme:
 // each step of each slide, and on its last step every page a long slide
@@ -519,7 +526,14 @@ func walk(br *browser.Browser, pageURL string, scale float64, steps bool) ([]Fra
 				return nil, err
 			}
 			for j := 0; j < k; j++ {
-				if err := page.Eval(fmt.Sprintf("__mdlivePresent.step(%d, %d)", i, j), &shown, 5*time.Second); err != nil {
+				if j > 0 {
+					// The click from j-1 animates (a scene, a terminal): film it.
+					motion, err := filmed(page, fmt.Sprintf("__mdlivePresent.step(%d, %d)", i, j), i, notes)
+					if err != nil {
+						return nil, err
+					}
+					out = append(out, motion...)
+				} else if err := page.Eval(fmt.Sprintf("__mdlivePresent.step(%d, %d)", i, j), &shown, 5*time.Second); err != nil {
 					return nil, err
 				}
 				if err := settle(i); err != nil {
@@ -532,7 +546,14 @@ func walk(br *browser.Browser, pageURL string, scale float64, steps bool) ([]Fra
 				out = append(out, Frame{JPEG: shot, Slide: i, Notes: notes})
 			}
 		}
-		if err := page.Eval(fmt.Sprintf("__mdlivePresent.show(%d)", i), &shown, 5*time.Second); err != nil {
+		if steps && len(out) > 0 && out[len(out)-1].Slide == i {
+			// The last click, from the step before it, is filmed too.
+			motion, err := filmed(page, fmt.Sprintf("__mdlivePresent.show(%d)", i), i, notes)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, motion...)
+		} else if err := page.Eval(fmt.Sprintf("__mdlivePresent.show(%d)", i), &shown, 5*time.Second); err != nil {
 			return nil, err
 		}
 		if err := settle(i); err != nil {
@@ -552,6 +573,48 @@ func walk(br *browser.Browser, pageURL string, scale float64, steps bool) ([]Fra
 			}
 			out = append(out, Frame{JPEG: shot, Slide: i, Notes: notes})
 		}
+	}
+	return out, nil
+}
+
+// filmed runs a click (call) with its motion on, slowed FilmSlow times, and
+// screenshots it until nothing moves: the frames of a packet on its way, a
+// command being typed. Nothing moving, it returns no frames.
+func filmed(page *browser.Page, call string, slide int, notes string) ([]Frame, error) {
+	var ok, moving bool
+	if err := page.Eval(fmt.Sprintf("window.__mdliveFilm = %d, true", FilmSlow), &ok, 5*time.Second); err != nil {
+		return nil, err
+	}
+	defer page.Eval("window.__mdliveFilm = 0, true", &ok, 5*time.Second)
+	if err := page.Eval(call, &ok, 5*time.Second); err != nil {
+		return nil, err
+	}
+	var out []Frame
+	var at []time.Duration
+	start := time.Now()
+	// A cap: a step whose motion never ends must not film for ever.
+	for time.Since(start) < 90*time.Second {
+		if err := page.Eval(`!!document.querySelector(".mdlive-moving")`, &moving, 5*time.Second); err != nil {
+			return nil, err
+		}
+		if !moving {
+			break
+		}
+		t := time.Since(start)
+		shot, err := page.Screenshot(80)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Frame{JPEG: shot, Slide: slide, Notes: notes})
+		at = append(at, t)
+	}
+	end := time.Since(start)
+	for i := range out {
+		next := end
+		if i+1 < len(at) {
+			next = at[i+1]
+		}
+		out[i].Hold = (next - at[i]).Seconds() / FilmSlow
 	}
 	return out, nil
 }
