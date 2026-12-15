@@ -24,7 +24,7 @@ func TestKPIQuotedData(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := "## Cifras\n\n```kpi\n- label: Since\n  value: data.facts.since\n- label: Nodes\n  value: data.facts.nodes\n```\n"
-	r, err := Expand([]byte(body), dir, "en", nil, nil, store)
+	r, err := Expand([]byte(body), dir, "en", nil, nil, store, false)
 	if err != nil {
 		t.Fatal(err)
 	}

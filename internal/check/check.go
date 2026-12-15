@@ -34,6 +34,7 @@ type contrastFinding struct {
 	Count                   int
 	Code                    bool
 	Chart                   string // the chart the text is in, when it is
+	Step                    int    // the step of a stepped block it shows on
 }
 
 type blockFinding struct {
@@ -92,10 +93,14 @@ func Run(br *browser.Browser, pageURL string, guard func(text string) []string) 
 			}
 			add("%s %s (%s theme). Check that its data has rows and that each field it plots is a column of the data", b.Name, b.Why, theme)
 		}
-		var low []contrastFinding
+		var low, stepped []contrastFinding
 		if err := page.Eval("__mdliveCheck.contrast()", &low, 20*time.Second); err != nil {
 			return nil, nil, err
 		}
+		if err := page.Eval("__mdliveCheck.steps()", &stepped, 60*time.Second); err != nil {
+			return nil, nil, err
+		}
+		low = append(low, stepped...)
 		for _, c := range low {
 			where := ""
 			if c.Heading != "" {
@@ -105,7 +110,10 @@ func Run(br *browser.Browser, pageURL string, guard func(text string) []string) 
 			if c.Code {
 				fix = "code highlighting is mdlive's: this is mdlive's defect, please report it"
 			}
-			if c.Chart != "" {
+			if c.Step > 0 {
+				where = fmt.Sprintf(" in %s at step %d", c.Chart, c.Step)
+				fix = "the words a scene draws are in the page's text on its surface: this is mdlive's defect, please report it, unless the brand's colours in brand.yaml set them"
+			} else if c.Chart != "" {
 				where += " in " + c.Chart
 				fix = "a label on a mark lies on the series colour: move it off the mark (a text mark with radius past the slices, dx/dy past the bar), or give it a colour that reads on that one (\"color\": {\"value\": \"white\"} on a dark series)"
 			}

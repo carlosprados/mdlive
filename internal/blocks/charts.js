@@ -27,6 +27,8 @@
       var chosen = fig.mdliveParams || {};
       (spec.params || []).forEach(function (p) {
         if (Object.prototype.hasOwnProperty.call(chosen, p.name)) p.value = chosen[p.name];
+        // A stepped chart draws at the step it is on (scene.js sets it).
+        if (p.name === "step" && fig.mdliveStep != null) p.value = fig.mdliveStep;
       });
       var opts = {
         actions: false, renderer: "svg",

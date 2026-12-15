@@ -81,7 +81,7 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 	}
 	br := browser.New() // started only if a block needs it
 	defer br.Close()
-	r, err := blocks.Expand(page.Body, filepath.Dir(abs(d.Path)), lang, &b, br, store)
+	r, err := blocks.Expand(page.Body, filepath.Dir(abs(d.Path)), lang, &b, br, store, d.Deck)
 	if err != nil {
 		return "", dirs, err
 	}
@@ -99,6 +99,9 @@ func render(d *doc.Doc, b brand.Brand, mode quarto.Mode, work, afterBody string,
 	o := quarto.Options{Doc: page, Brand: b, Mode: mode, Work: work, AfterBody: afterBody,
 		Libraries: []string{assets.Van}, Generator: Version}
 	o.AfterBody = blocks.SchemeScript + blocks.TableScript(lang) + blocks.PresentScript(lang, d.Deck, d.Duration, pause(b)) + o.AfterBody
+	if r.Steppers > 0 {
+		o.AfterBody = blocks.SceneScript(lang) + o.AfterBody
+	}
 	if r.Plots > 0 {
 		o.Libraries = append(o.Libraries, assets.Plotly)
 		cfg, err := blocks.PlotlyTheme(b, lang)

@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -43,6 +44,9 @@ type Result struct {
 	Refs []string
 	// Diagrams counts the d2 and Mermaid blocks.
 	Diagrams int
+	// Steppers counts the blocks a click steps through (scenes, terminals,
+	// stepped charts), which scene.js drives.
+	Steppers int
 	// Brand draws the diagrams, which are coloured at build time.
 	Brand *brand.Brand
 	// Browser draws Mermaid; the caller owns it and closes it.
@@ -56,6 +60,7 @@ type Result struct {
 	own       map[string]bool
 	kpiStyled bool
 	kpis      int
+	deck      bool
 }
 
 // Data is the source's data files as the blocks read them: *data.Store.
@@ -87,6 +92,9 @@ type block struct {
 	// (fig-x): the figure is then numbered and its caption printed under it
 	// as "Figura 2: …" by Quarto, not by the block.
 	label string
+	// steps is steps=N on a chart: N clicks, each setting the spec's param
+	// step to its number.
+	steps int
 }
 
 // ownCaption is whether the block prints its caption itself.
@@ -149,9 +157,10 @@ func backgroundName(line string) string {
 
 // Expand replaces every block in body. dir is the source's directory, what a
 // relative path in it means; lang is the page's language; d is the source's
-// data files, and may be nil.
-func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser, d Data) (*Result, error) {
-	r := &Result{lang: lang, Brand: b, Browser: br, data: d}
+// data files, and may be nil; deck is a talk (style: slides), whose scenes
+// are read on a slide, not in the page's column.
+func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser, d Data, deck bool) (*Result, error) {
+	r := &Result{lang: lang, Brand: b, Browser: br, data: d, deck: deck}
 	defer r.Close()
 	var out bytes.Buffer
 	lines := strings.SplitAfter(string(body), "\n")
@@ -241,6 +250,34 @@ func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser, 
 			i = end
 			continue
 		}
+		if info == "scene" || info == "terminal" {
+			if end == len(lines) {
+				return nil, fmt.Errorf("a %s fence under %q is never closed: end it with %s", info, heading, fence)
+			}
+			attrs := parseAttrs(m[3])
+			body := []byte(strings.Join(lines[i+1:end], ""))
+			r.Steppers++
+			var fig string
+			var err error
+			if info == "scene" {
+				r.Diagrams++
+				b := block{kind: "scene", heading: heading, caption: attrs["caption"], n: r.Diagrams, label: labelOf(m[3])}
+				fig, err = r.scene(body, dir, b)
+				if err == nil {
+					fig, err = labelled(fig, b)
+					fig = r.diagramStyle() + fig
+				}
+			} else {
+				b := block{kind: "terminal", heading: heading, caption: attrs["caption"], n: r.Steppers}
+				fig, err = terminal(body, attrs, b)
+			}
+			if err != nil {
+				return nil, err
+			}
+			out.WriteString(fig)
+			i = end
+			continue
+		}
 		if info == "d2" {
 			if end == len(lines) {
 				return nil, fmt.Errorf("a d2 fence under %q is never closed: end it with %s", heading, fence)
@@ -272,6 +309,9 @@ func Expand(body []byte, dir, lang string, b *brand.Brand, br *browser.Browser, 
 		attrs := parseAttrs(m[3])
 		r.Charts++
 		b := block{heading: heading, caption: attrs["caption"], n: r.Charts, label: labelOf(m[3])}
+		if err := b.stepsOf(attrs); err != nil {
+			return nil, err
+		}
 		src := strings.Join(lines[i+1:end], "")
 		fig, err := r.chart([]byte(src), false, dir, b)
 		if err == nil {
@@ -307,6 +347,10 @@ func (r *Result) links(line, dir, heading string) (string, error) {
 			}
 			r.Charts++
 			b := block{heading: heading, caption: m[1], n: r.Charts, file: m[2], label: labelOf(m[3])}
+			if e := b.stepsOf(parseAttrs(m[3])); e != nil {
+				err = e
+				return s
+			}
 			raw, e := os.ReadFile(p)
 			if e != nil {
 				err = fmt.Errorf("%s: %w", b, e)
@@ -431,6 +475,9 @@ func (r *Result) chart(raw []byte, isYAML bool, dir string, b block) (string, er
 			return "", fmt.Errorf("%s %s", b, msg)
 		}
 	}
+	if err := stepParam(spec, b); err != nil {
+		return "", err
+	}
 	fit(spec)
 	js, err := json.Marshal(spec)
 	if err != nil {
@@ -442,7 +489,12 @@ func (r *Result) chart(raw []byte, isYAML bool, dir string, b block) (string, er
 	js = bytes.ReplaceAll(js, []byte("`"), []byte(`\u0060`))
 	var f strings.Builder
 	f.WriteString("\n```{=html}\n")
-	fmt.Fprintf(&f, "<figure class=\"mdlive-chart\" data-mdlive-block=\"vega-lite\" data-mdlive-name=\"%s\">\n", html.EscapeString(b.String()))
+	stepped := ""
+	if b.steps > 0 {
+		r.Steppers++
+		stepped = fmt.Sprintf(` data-mdlive-steps="%d" data-mdlive-start="end"`, b.steps)
+	}
+	fmt.Fprintf(&f, "<figure class=\"mdlive-chart\" data-mdlive-block=\"vega-lite\" data-mdlive-name=\"%s\"%s>\n", html.EscapeString(b.String()), stepped)
 	f.WriteString("<div class=\"mdlive-view\"></div>\n")
 	if b.ownCaption() {
 		fmt.Fprintf(&f, "<figcaption>%s</figcaption>\n", html.EscapeString(b.caption))
@@ -478,4 +530,41 @@ func parseAttrs(s string) map[string]string {
 		}
 	}
 	return out
+}
+
+// stepsOf reads steps=N off a chart's attributes.
+func (b *block) stepsOf(attrs map[string]string) error {
+	v, ok := attrs["steps"]
+	if !ok {
+		return nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 || n > 30 {
+		return fmt.Errorf("%s: steps=%s is the number of clicks the chart takes, 1 to 30", b, v)
+	}
+	b.steps = n
+	return nil
+}
+
+// stepParam holds a stepped chart to a param named step, which each click
+// sets (0 before the first, N after the last): without it the clicks would
+// change nothing. A param step with no steps=N would sit at its value in
+// the page and never move in a talk.
+func stepParam(spec map[string]any, b block) error {
+	has := false
+	for _, p := range anyList(spec["params"]) {
+		if m, ok := p.(map[string]any); ok && m["name"] == "step" {
+			has = true
+			if _, bound := m["bind"]; bound {
+				return fmt.Errorf("%s: the param step is the clicks' and cannot be bound to a control: name the control's param otherwise", b)
+			}
+		}
+	}
+	switch {
+	case b.steps > 0 && !has:
+		return fmt.Errorf(`%s has steps=%d and no param named step, so its clicks would change nothing. Fix: add "params": [{"name": "step", "value": 0}] and use it, e.g. "transform": [{"filter": "datum.orden <= step"}] or an opacity condition {"test": "step >= 2", "value": 1}`, b, b.steps)
+	case b.steps == 0 && has:
+		return fmt.Errorf("%s has a param named step and no steps=N on its fence or link, so it never moves in a talk. Fix: give it steps=N (```vegalite steps=3), or name the param otherwise", b)
+	}
+	return nil
 }

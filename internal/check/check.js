@@ -57,9 +57,11 @@ window.__mdliveCheck = (() => {
 
   const skip = "svg, script, style, noscript, .visually-hidden, .sr-only, [aria-hidden=true], #mdlive-error";
 
-  function contrast() {
+  // contrast measures the words under root, the whole page by default.
+  function contrast(root) {
+    root = root || document.body;
     const out = new Map();
-    for (const el of document.body.querySelectorAll("*")) {
+    for (const el of root.querySelectorAll("*")) {
       if (el.closest(skip) || !shown(el)) continue;
       let text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
       // A control's words are not its text nodes: a select shows its chosen
@@ -87,10 +89,15 @@ window.__mdliveCheck = (() => {
     // A chart's words: axes and legends lie on the page's ground, but a
     // label set on a mark (a slice's 25 %, a bar's value) lies on the mark's
     // colour, which the brand chose for the series, not for text.
-    for (const fig of document.querySelectorAll('[data-mdlive-block="vega-lite"]')) {
+    // A scene's own words (a packet's label, a count, a badge) lie on the
+    // pill scene.js draws under them, on the diagram.
+    const figSel = '[data-mdlive-block="vega-lite"], [data-mdlive-block="scene"]';
+    const figs = (root.matches && root.matches(figSel) ? [root] : []).concat([...root.querySelectorAll(figSel)]);
+    for (const fig of figs) {
       const page = ground(fig);
       if (!page) continue;
-      for (const t of fig.querySelectorAll("svg text")) {
+      const words = fig.dataset.mdliveBlock === "scene" ? ".mdlive-overlay text" : "svg text";
+      for (const t of fig.querySelectorAll(words)) {
         const text = t.textContent.trim();
         if (!text || !shown(t)) continue;
         const cs = getComputedStyle(t);
@@ -125,6 +132,23 @@ window.__mdliveCheck = (() => {
       }
     }
     return [...out.values()];
+  }
+
+  // steps puts every stepped block (a scene, a terminal, a stepped chart)
+  // on each of its steps, as a click leaves it, and measures its words
+  // there: a label drawn on step 4 is on no screen the page opens at.
+  function steps() {
+    const s = window.__mdliveSteppers, out = [];
+    if (!s) return out;
+    for (let i = 0; i < s.count(); i++) {
+      const fig = document.querySelectorAll("[data-mdlive-steps]")[i];
+      for (let k = 1; k <= s.steps(i); k++) {
+        s.show(i, k);
+        for (const f of contrast(fig)) out.push(Object.assign(f, { step: k, chart: s.name(i) }));
+      }
+    }
+    s.page();
+    return out;
   }
 
   function blocks() {
@@ -223,6 +247,6 @@ window.__mdliveCheck = (() => {
     return true;
   }
 
-  return { contrast, blocks, fonts, overflow, ready, settle, dark, toggle };
+  return { contrast, steps, blocks, fonts, overflow, ready, settle, dark, toggle };
 })();
 true
