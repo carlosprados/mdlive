@@ -11,6 +11,7 @@
   // A slide's text size, and the smallest a slide may shrink to so that it
   // fits: 18 px of 1280 still reads from the back of a room.
   var SIZE = 26, FLOOR = 18;
+  var lastAt = -1, lastStep = -1;
   var main, slides = [], at = 0, step = 0, on = false, full = false, leaving = false, ui, button, moreMark, lessMark;
   var speaker = null; // the speaker's window, once S opened it
   var blank = null, typed = "", typedAt = 0, laser = false, bar, veil, dot, jump, trail, trace = [], tracing = false;
@@ -65,7 +66,7 @@
   function steps(s) {
     var n = 0, byIndex = {}, mark = function (el, k) { if (!el.hasAttribute("data-mdlive-step")) el.setAttribute("data-mdlive-step", k); };
     s.body.forEach(function (root) {
-      var found = [].slice.call(root.querySelectorAll(".mdlive-pause, .incremental li, .mdlive-lines, .fragment"));
+      var found = [].slice.call(root.querySelectorAll(".mdlive-pause, .incremental li, .mdlive-lines, .fragment, [data-mdlive-steps]"));
       if (root.matches(".mdlive-pause")) found.unshift(root);
       found.forEach(function (f) {
         if (f.matches(".fragment")) {
@@ -75,6 +76,12 @@
           if (ix !== null) { if (!(ix in byIndex)) byIndex[ix] = ++n; k = byIndex[ix]; } else k = ++n;
           f.setAttribute("data-mdlive-frag", k);
           if (!/(^|\s)(fade-out|semi-fade-out|strike|highlight[\w-]*|grow|shrink)(\s|$)/.test(f.className)) f.classList.add("mdlive-appear");
+          return;
+        }
+        if (f.hasAttribute("data-mdlive-steps")) {
+          // A scene, a terminal, a stepped chart: a click per step (scene.js).
+          f.mdliveAt = [];
+          for (var j = +f.getAttribute("data-mdlive-steps"); j > 0; j--) f.mdliveAt.push(++n);
           return;
         }
         if (f.matches(".mdlive-lines")) {
@@ -379,6 +386,8 @@
       el.classList.toggle("mdlive-now", k === step);
     });
     light();
+    if (window.__mdliveSteppers) __mdliveSteppers.present(s.body, step, at === lastAt && step === lastStep + 1);
+    lastAt = at; lastStep = step;
     backdrop();
     shrink();
     grow();
@@ -455,6 +464,8 @@
     pages = [0];
     if (ov) ov.hidden = true;
     light();
+    lastAt = lastStep = -1;
+    if (window.__mdliveSteppers) __mdliveSteppers.page();
     backdrop();
     setBlank(null);
     setLaser(false);
@@ -974,7 +985,7 @@
       var s = slides[i], got = {}, out = [];
       if (!s) return out;
       s.body.forEach(function (b) {
-        [b].concat([].slice.call(b.querySelectorAll("[data-mdlive-step], [data-mdlive-frag], .mdlive-lines"))).forEach(function (el) {
+        [b].concat([].slice.call(b.querySelectorAll("[data-mdlive-step], [data-mdlive-frag], .mdlive-lines, [data-mdlive-steps]"))).forEach(function (el) {
           if (el.hasAttribute("data-mdlive-step")) got[el.getAttribute("data-mdlive-step")] = true;
           if (el.hasAttribute("data-mdlive-frag")) got[el.getAttribute("data-mdlive-frag")] = true;
           (el.mdliveAt || []).forEach(function (k) { got[k] = true; });

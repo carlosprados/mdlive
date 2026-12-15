@@ -23,7 +23,7 @@ func write(t *testing.T, dir, name, body string) {
 // author shows, and drawing it would replace the example with a chart.
 func TestExamplesStayText(t *testing.T) {
 	body := "````markdown\n```vegalite\n{\"mark\": \"bar\"}\n```\n```d2\na -> b\n```\n```mermaid\nflowchart TD\n a --> b\n```\n````\n\nSee `![x](a.vl.json)` and `![y](b.d2)`.\n"
-	r, err := Expand([]byte(body), t.TempDir(), "es", nil, nil, nil)
+	r, err := Expand([]byte(body), t.TempDir(), "es", nil, nil, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestFenceAndLinkBecomeFigures(t *testing.T) {
 	write(t, dir, "c/x.vl.json", `{"data": {"url": "../d.csv"}, "mark": "bar"}`)
 	write(t, dir, "d.csv", "a,b\nx,1\n")
 	body := "# Ventas\n\n```vegalite caption=\"Uno\"\n{\"data\": {\"values\": [{\"a\": 1}]}, \"mark\": \"bar\"}\n```\n\nTexto ![Dos](c/x.vl.json) fin.\n"
-	r, err := Expand([]byte(body), dir, "es", nil, nil, nil)
+	r, err := Expand([]byte(body), dir, "es", nil, nil, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,13 +72,13 @@ func TestDelimited(t *testing.T) {
 // listing, and one inside a longer fence is an example.
 func TestObservable(t *testing.T) {
 	for _, cell := range []string{"```{ojs}\nx = 1\n```\n", "```{ojs echo=false}\nx = 1\n```\n", "``` {OJS}\nx = 1\n```\n"} {
-		_, err := Expand([]byte("## Control\n\n"+cell), t.TempDir(), "es", nil, nil, nil)
+		_, err := Expand([]byte("## Control\n\n"+cell), t.TempDir(), "es", nil, nil, nil, false)
 		if err == nil || !strings.Contains(err.Error(), `ojs cell 1 under "Control"`) || !strings.Contains(err.Error(), "bind") {
 			t.Errorf("%q: want a stop naming the cell and the fix, got %v", cell, err)
 		}
 	}
 	for _, body := range []string{"```ojs\nx = 1\n```\n", "````markdown\n```{ojs}\nx = 1\n```\n````\n"} {
-		if r, err := Expand([]byte(body), t.TempDir(), "es", nil, nil, nil); err != nil || string(r.Body) != body {
+		if r, err := Expand([]byte(body), t.TempDir(), "es", nil, nil, nil, false); err != nil || string(r.Body) != body {
 			t.Errorf("%q: want it kept as written, got %v", body, err)
 		}
 	}
@@ -98,7 +98,7 @@ func TestStops(t *testing.T) {
 			if c.csv != "" {
 				write(t, dir, "d.csv", c.csv)
 			}
-			_, err := Expand([]byte("## Sección\n\n```vegalite\n"+c.spec+"\n```\n"), dir, "es", nil, nil, nil)
+			_, err := Expand([]byte("## Sección\n\n```vegalite\n"+c.spec+"\n```\n"), dir, "es", nil, nil, nil, false)
 			if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), `under "Sección"`) {
 				t.Fatalf("want an error naming the block and %q, got %v", c.want, err)
 			}
@@ -115,7 +115,7 @@ func TestTimeless(t *testing.T) {
 		body, lang string
 		stops      bool
 	}{{dated, "gl", true}, {dated, "es", false}, {dated, "fr-FR", false}, {dated, "en", false}, {plain, "gl", false}} {
-		_, err := Expand([]byte(c.body), t.TempDir(), c.lang, nil, nil, nil)
+		_, err := Expand([]byte(c.body), t.TempDir(), c.lang, nil, nil, nil, false)
 		if (err != nil) != c.stops {
 			t.Errorf("lang %q: stops=%v, err %v", c.lang, c.stops, err)
 		}
@@ -157,10 +157,10 @@ func TestLegible(t *testing.T) {
 		return `<svg class="d2-1 d2-svg" width="` + w + `" height="300"><text style="font-size:16px">a</text><text style="font-size:28px">b</text>`
 	}
 	b := block{kind: "diagram", n: 1}
-	if err := legible(svg("1000"), "a -> b", b); err != nil {
+	if err := legible(svg("1000"), "a -> b", b, false); err != nil {
 		t.Errorf("16 px shrunk to 12.8 px must pass: %v", err)
 	}
-	err := legible(svg("1545"), "direction: right\na -> b", b)
+	err := legible(svg("1545"), "direction: right\na -> b", b, false)
 	if err == nil || !strings.Contains(err.Error(), "8.3 px") || !strings.Contains(err.Error(), "1. lay it out downwards") {
 		t.Errorf("want a stop at 8.3 px naming direction: down first, got %v", err)
 	}
@@ -184,7 +184,7 @@ func TestFields(t *testing.T) {
 		"mixed": {`{"data": {"values": [{"v": 1}, {"v": "n/d"}]}, "mark": "bar", "encoding": {"y": {"field": "v", "type": "quantitative"}}}`, `"n/d"`},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := Expand([]byte("```vegalite\n"+c.spec+"\n```\n"), t.TempDir(), "es", nil, nil, nil)
+			_, err := Expand([]byte("```vegalite\n"+c.spec+"\n```\n"), t.TempDir(), "es", nil, nil, nil, false)
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("want %q, got %v", c.want, err)
 			}
@@ -192,7 +192,7 @@ func TestFields(t *testing.T) {
 	}
 	// A transform makes fields of its own: no typo to call.
 	ok := `{"data": {"values": [{"a": 1}]}, "transform": [{"calculate": "datum.a * 2", "as": "b"}], "mark": "bar", "encoding": {"y": {"field": "b", "type": "quantitative"}}}`
-	if _, err := Expand([]byte("```vegalite\n"+ok+"\n```\n"), t.TempDir(), "es", nil, nil, nil); err != nil {
+	if _, err := Expand([]byte("```vegalite\n"+ok+"\n```\n"), t.TempDir(), "es", nil, nil, nil, false); err != nil {
 		t.Errorf("a derived field was refused: %v", err)
 	}
 }

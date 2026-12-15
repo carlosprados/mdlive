@@ -110,7 +110,7 @@ func TestPlotFenceAndLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := "```plot3d\n" + fig + "\n```\n\n![Sensores](p.plotly.json)\n\nVer `![x](p.plotly.json)`.\n"
-	r, err := Expand([]byte(src), dir, "es", nil, nil, nil)
+	r, err := Expand([]byte(src), dir, "es", nil, nil, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -603,6 +603,25 @@ syntax is mdbrand's, so the same source makes the PDF figure:
   `config` or `color` in the spec wins. Each chart is drawn again in the other
   theme's colours when the reader switches.
 
+### A chart told step by step
+
+`steps=N` on the fence (or `{steps=N}` after a link) makes the chart take N
+clicks in a talk; each sets the spec's param `step` (0 before the first, N
+after the last, which is what the page and the PDF show):
+
+````markdown
+```vegalite steps=2
+{"params": [{"name": "step", "value": 0}],
+ "data": {"url": "data/ventas.csv"},
+ "mark": "line",
+ "transform": [{"filter": "datum.serie === 'real' || step >= 1"}],
+ "encoding": {"opacity": {"condition": {"test": "step >= 2", "value": 1}, "value": 0.2}}}
+```
+````
+
+`steps=N` without a param `step`, or a param `step` without `steps=N`,
+stops the build: the clicks would change nothing.
+
 ## 3D plots: plotly
 
 Rotate, zoom and hover in 3D, with Plotly drawn from inside the page (only a
@@ -685,6 +704,93 @@ api.pedidos -> cola: publica
   build stops with the fixes in order: `direction: down` for a sideways one,
   `layout-engine: elk`, fewer or shorter labels, split it. Do not set font
   sizes to get round it.
+
+## Scenes: a diagram told click by click
+
+An architecture, a flow, a sequence or a state machine, explained the way
+it is told in a room: each step is one click of the presentation (back
+undoes it), and on the page a bar steps, plays in a loop and rewinds.
+
+````markdown
+```scene caption="Quién llega a la base de datos"
+d2: |                       # or: diagram: diagrams/acceso.d2
+  direction: right
+  cliente: Cliente
+  intruso: Intruso
+  fw: Cortafuegos
+  api: API
+  db: Base de datos
+  cliente -> fw -> api -> db
+  intruso -> fw
+steps:
+  - packet: {path: [cliente, fw, api, db], label: "GET /lecturas", outcome: ok, reply: "200 OK"}
+    say: "La petición llega y la respuesta vuelve por el mismo camino"
+    log: "09:40 cliente 198.51.100.4 → /lecturas 200"
+  - packet: {from: intruso, to: fw, label: "SYN", outcome: blocked}
+    focus: [intruso, fw]
+    say: "Una IP fuera de la lista: cortada sin respuesta"
+  - packet: {path: [cliente, fw, api], label: "clave ✗", outcome: rejected}
+    repeat: 5
+    count: {on: api, label: "intentos", of: 5}
+  - state: {api: degraded}
+    badge: {on: api, text: "cuenta bloqueada"}
+    dim: [db]
+  - zoom: [fw, api]
+    highlight: [fw]
+  - zoom: all
+    state: {db: down}
+```
+````
+
+What a step can do, any number of these at once:
+
+| Key | Does | Lasts |
+|---|---|---|
+| `packet: {from, to}` or `{path: [a, b, c]}` | a dot travels d2's own arrows, label on it; `labels: [x, y]` one per hop (a key swapped on the way); `n: 2` the second arrow between the same two | the step |
+| `outcome: ok \| blocked \| rejected` | arrives green ✓; stops red ✕ at the last shape; arrives and bounces back to the first ↩ | the step |
+| `reply: "200 OK"` (or `true`) | the answer travels back the same way | the step |
+| `focus: [a, b]` | the rest dims (the packet's own path stays lit); `focus: none` | the step |
+| `dim: [a]`, `highlight: [a]` | dims these / rings them in the accent | the step |
+| `badge: {on: a, text: "…"}` | a label under a shape | the step |
+| `say: "…"`, `log: "…"` | the step's sentence under the diagram / a line added to the log below it | step / grows |
+| `show: [a, "a -> b"]`, `hide: [a]` | build the diagram up part by part: what a later step shows starts hidden, and an arrow shows when both its ends do | from then on |
+| `state: {a: down \| degraded \| off \| ok}` | a shape fails (red, dashed, ✕), degrades, goes dark, or is back | from then on |
+| `count: {on: a, label: "intentos", of: 5}` | a counter on a shape, +1 a repeat (`add: n`, `value: n`, `clear: true`); red at `of` | from then on |
+| `zoom: [a, b]` / `zoom: all` | the camera closes in on them / back to the whole | from then on |
+| `at: a` | a ring marks the current state, and walks the arrow to the next (a state machine) | from then on |
+| `board: name` / `board: root` | switch to a d2 layer or scenario: before and after | from then on |
+| `repeat: 5` | the step's packets five times, fast (a brute force) | the step |
+
+- **Names are d2's ids,** a nested one in full (`red.fw`); an arrow is
+  `"a -> b"`. A name that is not in the diagram stops the build with the one
+  meant ("did you mean"); so does a packet between two shapes no arrow joins
+  (send it by `path:` through the ones between). A packet against the arrow
+  travels it backwards: a reading coming home needs nothing more.
+- **A sequence** is a d2 `shape: sequence_diagram`: `show:` each message as
+  its step comes and send a packet along it.
+- **Sizing is the tool's,** as for any diagram; in a talk (`style: slides`)
+  the scene grows to the slide, so it is measured there (1120 × 400 px at
+  most). Two panels side by side rarely fit: make them two boards.
+- The colours are the brand's: `ok`/`ko` of `colors.named`, the accent, the
+  text on its surface; the check measures every step's words in both themes.
+- Motion is skipped (each step lands at its end) for a reader who asks the
+  system for less motion, in `--video` and in the check.
+- **mdbrand** prints the diagram as written: the PDF is the scene at rest.
+
+## A terminal replayed
+
+````markdown
+```terminal title="demo"
+$ mdlive build informe.md
+informe.html  (2.3 MB, brand amplia)
+$ mdlive serve informe.md
+serving http://127.0.0.1:20431/
+```
+````
+
+Each command is typed on its click and its output follows: a live demo that
+cannot fail in front of the room, with nothing run. On the page it shows
+whole, with the bar to replay it. Another prompt: `prompt="PS>"`.
 
 ## Diagrams: Mermaid
 

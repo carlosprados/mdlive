@@ -21,6 +21,10 @@ import (
 // than this is shrunk to it, and its labels with it.
 const ColumnPx = 800
 
+// SceneSlidePx and SceneSlideH are the most a scene takes of a talk's
+// 1280 × 720 slide (see scene.js): it is read there, not in the column.
+const SceneSlidePx, SceneSlideH = 1120.0, 400.0
+
 // MinLabelPx is the smallest a label may reach on screen once shrunk.
 const MinLabelPx = 11.0
 
@@ -116,21 +120,36 @@ func recolour(svg string, shades map[string]string) string {
 
 // diagram renders src twice and returns the figure.
 func (r *Result) diagram(src []byte, dir string, b block) (string, error) {
-	if r.Brand == nil {
-		return "", fmt.Errorf("%s: no brand to draw it with", b)
-	}
-	light, dark, err := theme.Derive(r.Brand.Colours())
+	svgs, err := r.d2SVGs(src, dir, b, nil)
 	if err != nil {
 		return "", err
 	}
+	return figure("d2", b, svgs), nil
+}
+
+// d2SVGs renders src once per theme, the board target names (the root when
+// target is nil, d2's default) sized, branded and legible.
+func (r *Result) d2SVGs(src []byte, dir string, b block, target *string) ([2]string, error) {
+	var none [2]string
+	if r.Brand == nil {
+		return none, fmt.Errorf("%s: no brand to draw it with", b)
+	}
+	light, dark, err := theme.Derive(r.Brand.Colours())
+	if err != nil {
+		return none, err
+	}
 	if run.Look("d2") == "" {
-		return "", fmt.Errorf("%s: d2 is not installed: https://d2lang.com/tour/install", b)
+		return none, fmt.Errorf("%s: d2 is not installed: https://d2lang.com/tour/install", b)
 	}
 	var svgs [2]string
 	for i, p := range []theme.Palette{light, dark} {
-		out, err := run.Pipe(dir, src, "d2", "--theme", "0", "--dark-theme", "0", "--pad", "20", "-", "-")
+		args := []string{"--theme", "0", "--dark-theme", "0", "--pad", "20"}
+		if target != nil {
+			args = append(args, "--target", *target)
+		}
+		out, err := run.Pipe(dir, src, "d2", append(args, "-", "-")...)
 		if err != nil {
-			return "", fmt.Errorf("%s: %w", b, err)
+			return none, fmt.Errorf("%s: %w", b, err)
 		}
 		svg := string(out)
 		if j := strings.Index(svg, "<svg"); j > 0 {
@@ -156,10 +175,10 @@ func (r *Result) diagram(src []byte, dir string, b block) (string, error) {
 		}
 		svgs[i] = svg
 	}
-	if err := legible(svgs[0], string(src), b); err != nil {
-		return "", err
+	if err := legible(svgs[0], string(src), b, r.deck && b.kind == "scene"); err != nil {
+		return none, err
 	}
-	return figure("d2", b, svgs), nil
+	return svgs, nil
 }
 
 // diagramStyle is the CSS that shows the diagram of the page's theme, given once
@@ -188,12 +207,20 @@ func linkOf(b *brand.Brand, p theme.Palette) string {
 
 // legible measures the smallest label once the diagram is fitted to the
 // column, and stops below MinLabelPx naming the fixes in order.
-func legible(svg, src string, b block) error {
+func legible(svg, src string, b block, slide bool) error {
 	m := svgSizeRe.FindStringSubmatch(svg)
 	if m == nil {
 		return fmt.Errorf("%s: d2's SVG has no size mdlive can read (d2 changed its output?)", b)
 	}
 	w, _ := strconv.ParseFloat(m[1], 64)
+	h, _ := strconv.ParseFloat(m[2], 64)
+	shrink, where := math.Min(1, ColumnPx/w), fmt.Sprintf("the %d px column", ColumnPx)
+	if slide && h > 0 {
+		// A talk's scene is read on the slide, grown to its width or to
+		// its height, whichever it reaches first.
+		shrink = math.Min(SceneSlidePx, w/h*SceneSlideH) / w
+		where = fmt.Sprintf("the slide (%.0f px wide, %.0f px tall at most)", SceneSlidePx, SceneSlideH)
+	}
 	smallest := math.Inf(1)
 	for _, f := range fontSizeRe.FindAllStringSubmatch(svg, -1) {
 		if v, err := strconv.ParseFloat(f[1], 64); err == nil && v < smallest {
@@ -203,7 +230,6 @@ func legible(svg, src string, b block) error {
 	if math.IsInf(smallest, 1) {
 		return nil // no text
 	}
-	shrink := math.Min(1, ColumnPx/w)
 	if px := smallest * shrink; px < MinLabelPx {
 		var fixes []string
 		if sidewaysRe.MatchString(src) {
@@ -217,8 +243,8 @@ func legible(svg, src string, b block) error {
 		for i, fx := range fixes {
 			fmt.Fprintf(&s, "\n   %d. %s", i+1, fx)
 		}
-		return fmt.Errorf("%s is %.0f px wide: fitted to the %d px column, its labels shrink to %.1f px, under %.0f px. Fixes:%s",
-			b, w, ColumnPx, px, MinLabelPx, s.String())
+		return fmt.Errorf("%s is %.0f px wide: fitted to %s, its labels shrink to %.1f px, under %.0f px. Fixes:%s",
+			b, w, where, px, MinLabelPx, s.String())
 	}
 	return nil
 }

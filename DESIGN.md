@@ -106,7 +106,9 @@ A fenced block per kind, with attributes in the info string as in mdbrand.
 | Block | What it draws | Interactivity |
 |---|---|---|
 | ```` ```vega-lite ```` or a `.vl.json` | Vega-Lite spec, data inline or from `data/` | tooltips, zoom/pan, legend filter, cross-chart selection |
-| ```` ```d2 ```` or a `.d2` | D2, rendered to SVG at build time | boards stepped by `animate`; zoom on click |
+| ```` ```d2 ```` or a `.d2` | D2, rendered to SVG at build time | sized and branded per theme |
+| ```` ```scene ```` | a D2 diagram told click by click | packets, outcomes, focus, build-up, states, counters, camera, boards; a step per click |
+| ```` ```terminal ```` | a session replayed | a command per click, typed |
 | ```` ```mermaid ```` | every Mermaid diagram type, rendered at build time | none (an SVG per theme) |
 | ```` ```table ```` | a data file or a Markdown table | search across rows, sort by any column |
 | ```` ```kpi ```` | key figures as cards | none |
