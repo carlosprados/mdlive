@@ -438,7 +438,8 @@ La @fig:flujo resume el paso de una lectura y la [@tbl:nodos] da las cifras.
   number alone) refer to them; Quarto's own `{#fig-x}`/`@fig-x` work too.
 - Printed in the page's `lang` as mdbrand prints them: «la figura 1» in a
   sentence (lower case, as the RAE asks), «Figura 1: …» under the figure
-  (es and en; other languages take Quarto's words). `crossref:` of yours wins.
+  (en, es, de, fr, it, pt, pt-BR, ca, nl: «Abbildung 1», «tableau 1»; other
+  languages take Quarto's words). `crossref:` of yours wins.
 - **A reference to a label nothing carries stops the build**, with its line;
   so does a labelled figure without a caption (nothing to number).
 

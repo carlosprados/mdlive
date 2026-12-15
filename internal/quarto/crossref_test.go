@@ -39,8 +39,19 @@ func TestRefPrefixes(t *testing.T) {
 	if p["fig-prefix"] != "Fig." || p["tbl-prefix"] != "tabla" {
 		t.Errorf("author's own: %v", p)
 	}
-	if refPrefixes(map[string]any{"lang": "de"}) != nil {
-		t.Errorf("de got words nobody checked")
+	// The exact tag first, then the base, as mdbrand looks them up.
+	if p = refPrefixes(map[string]any{"lang": "pt_BR"}); p["sec-prefix"] != "seção" {
+		t.Errorf("pt-BR: %v", p)
+	}
+	if p = refPrefixes(map[string]any{"lang": "pt-PT"}); p["sec-prefix"] != "secção" {
+		t.Errorf("pt-PT: %v", p)
+	}
+	// Quarto's French caption says "Table"; mdbrand's, "Tableau".
+	if p = refPrefixes(map[string]any{"lang": "fr-CA"}); p["tbl-title"] != "Tableau" || p["tbl-prefix"] != "tableau" {
+		t.Errorf("fr: %v", p)
+	}
+	if refPrefixes(map[string]any{"lang": "ja"}) != nil {
+		t.Errorf("ja got words mdbrand has none for")
 	}
 }
 

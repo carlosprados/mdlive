@@ -85,25 +85,48 @@ func unresolved(page, body string, first int) error {
 }
 
 // refWords are the words mdbrand (pandoc-crossref) writes before a number
-// in a sentence: lower case, as the RAE asks mid-sentence ("como muestra la
-// figura 1"). Quarto wrote "la Figura 1", so the PDF and the page of one
-// source read differently. Captions keep Quarto's capital ("Figura 1: …"),
-// as mdbrand's do. Only the languages mdbrand's own words were checked in.
-var refWords = map[string][4]string{
-	"es": {"figura", "tabla", "sección", "ecuación"},
-	"en": {"figure", "table", "section", "equation"},
+// in a sentence, and its captions' word. In a sentence they are lower case,
+// as the RAE asks ("como muestra la figura 1"), save German nouns; Quarto
+// wrote "la Figura 1", so the PDF and the page of one source read
+// differently. Quarto's own captions differ too in places (French "Table",
+// Portuguese "Seção"), so the caption word is set as well. The words are
+// mdbrand's internal/build/refwords.go; a change there is ported here.
+var refWords = map[string]refWord{
+	"en":    {"figure", "table", "section", "equation", "Figure", "Table"},
+	"es":    {"figura", "tabla", "sección", "ecuación", "Figura", "Tabla"},
+	"de":    {"Abbildung", "Tabelle", "Abschnitt", "Gleichung", "Abbildung", "Tabelle"},
+	"fr":    {"figure", "tableau", "section", "équation", "Figure", "Tableau"},
+	"it":    {"figura", "tabella", "sezione", "equazione", "Figura", "Tabella"},
+	"pt":    {"figura", "tabela", "secção", "equação", "Figura", "Tabela"},
+	"pt-br": {"figura", "tabela", "seção", "equação", "Figura", "Tabela"},
+	"ca":    {"figura", "taula", "secció", "equació", "Figura", "Taula"},
+	"nl":    {"figuur", "tabel", "sectie", "vergelijking", "Figuur", "Tabel"},
+}
+
+type refWord struct{ fig, tbl, sec, eq, figTitle, tblTitle string }
+
+// langWords finds a lang's words as mdbrand does: lower case, "_" as "-",
+// the exact tag first (pt-BR), then its base (de-AT → de).
+func langWords(lang string) (refWord, bool) {
+	tag := strings.ReplaceAll(strings.ToLower(lang), "_", "-")
+	if w, ok := refWords[tag]; ok {
+		return w, true
+	}
+	w, ok := refWords[strings.SplitN(tag, "-", 2)[0]]
+	return w, ok
 }
 
 // refPrefixes is the crossref block that gives Quarto those words, merged
 // under the author's own crossref: settings; nil where there is nothing to
-// set.
+// set. A language mdbrand has no words for keeps Quarto's own.
 func refPrefixes(meta map[string]any) map[string]any {
 	lang, _ := meta["lang"].(string)
-	w, ok := refWords[strings.ToLower(strings.SplitN(lang, "-", 2)[0])]
+	w, ok := langWords(lang)
 	if !ok {
 		return nil
 	}
-	out := map[string]any{"fig-prefix": w[0], "tbl-prefix": w[1], "sec-prefix": w[2], "eq-prefix": w[3]}
+	out := map[string]any{"fig-prefix": w.fig, "tbl-prefix": w.tbl, "sec-prefix": w.sec, "eq-prefix": w.eq,
+		"fig-title": w.figTitle, "tbl-title": w.tblTitle}
 	if own, ok := meta["crossref"].(map[string]any); ok {
 		for k, v := range own {
 			out[k] = v
