@@ -18,6 +18,24 @@
         }
       });
       fig.mdliveParams = chosen;
+      // A brush or a click selection is the reader's too: the redraw in the
+      // other theme would drop it. Vega's own state carries both.
+      // Only the selections: each one's store (what it holds) and, for a
+      // brush, the pixel extent it is drawn at. The rest of the state carries
+      // the old draw's internals and breaks the new one.
+      var stores = [], boxes = [];
+      (function walk(sp) {
+        if (!sp || typeof sp !== "object") return;
+        (sp.params || []).forEach(function (p) {
+          if (!p.select || p.bind === "scales") return;
+          stores.push(p.name + "_store");
+          if ((p.select.type || p.select) === "interval") boxes.push(p.name + "_x", p.name + "_y");
+        });
+        ["layer", "hconcat", "vconcat", "concat"].forEach(function (k) { (sp[k] || []).forEach(walk); });
+        walk(sp.spec);
+      })(v.spec);
+      var has = function (l) { return function (n) { return l.indexOf(n) >= 0; }; };
+      try { fig.mdliveState = stores.length ? v.view.getState({ data: has(stores), signals: has(boxes), recurse: true }) : null; } catch (e) { fig.mdliveState = null; }
       v.finalize();
     });
     views = [];
@@ -41,6 +59,7 @@
         r.fig = fig;
         views.push(r);
         fig.mdliveView = r.view;
+        if (fig.mdliveState) { try { r.view.setState(fig.mdliveState); } catch (e) { /* a spec that changed shape: start clean */ } }
         // Its height as written, before a slide grows it (a concat or a
         // facet has no single height: it keeps its size).
         try { fig.mdliveBase = r.view.height(); } catch (e) { fig.mdliveBase = 0; }
