@@ -65,3 +65,25 @@ func TestSubtitles(t *testing.T) {
 		t.Errorf("stamp = %s", s)
 	}
 }
+
+// Motion keeps its filmed time and takes no share of the talk; a still
+// screen after it keeps its own, even where the notes lengthen it.
+func TestPaced(t *testing.T) {
+	holds := []float64{0, 0.05, 0.05, 0, 0}
+	slides := []int{0, 0, 0, 0, 1}
+	got, longer := Paced(holds, slides, 0, nil)
+	want := []float64{PerStep, 0.05, 0.05, PerStep, PerStep}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("Paced = %v, want %v", got, want)
+		}
+	}
+	if len(longer) != 0 {
+		t.Errorf("longer = %v", longer)
+	}
+	long := strings.Repeat("Una frase larga que hay que leer despacio. ", 10)
+	got, longer = Paced(holds, slides, 0, map[int]string{0: long})
+	if got[1] != 0.05 || got[2] != 0.05 || got[0] <= PerStep || len(longer) != 1 || longer[0] != 1 {
+		t.Errorf("with notes: %v, longer %v", got, longer)
+	}
+}

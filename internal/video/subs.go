@@ -177,3 +177,31 @@ func abs(n int) int {
 	}
 	return n
 }
+
+// Paced is how long each screen stays: holds[i] > 0 is filmed motion, kept
+// as filmed; the others are paced by the talk (Times) and held longer where
+// their slide's notes need it (Readable). Motion never stretches: it would
+// play slower than the talk. It returns the slides it lengthened (1-based).
+func Paced(holds []float64, slides []int, duration float64, notes map[int]string) ([]float64, []int) {
+	var still []int
+	for i, h := range holds {
+		if h == 0 {
+			still = append(still, slides[i])
+		}
+	}
+	paced := Times(still, duration)
+	var longer []int
+	if len(notes) > 0 {
+		paced, longer = Readable(paced, still, notes)
+	}
+	out := make([]float64, len(holds))
+	for i, n := 0, 0; i < len(holds); i++ {
+		if holds[i] > 0 {
+			out[i] = holds[i]
+			continue
+		}
+		out[i] = paced[n]
+		n++
+	}
+	return out, longer
+}

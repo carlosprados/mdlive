@@ -18,9 +18,13 @@ func TestPlotlyLocale(t *testing.T) {
 	if pt := plotlyLocale("pt"); pt == nil || len(pt["dictionary"].(map[string]string)) == 0 {
 		t.Errorf("pt has no dictionary")
 	}
-	// No dictionary upstream: month names still, toolbar English.
-	if ca := plotlyLocale("ca"); ca == nil || len(ca["dictionary"].(map[string]string)) != 0 || len(ca["format"].(map[string]any)) == 0 {
-		t.Errorf("ca: %v", ca)
+	// ca and da are mdlive's own: every key plotly.js's es has, or a
+	// button falls back to English in the middle of a Catalan toolbar.
+	nES := len(plotlyLocale("es")["dictionary"].(map[string]string))
+	for _, l := range []string{"ca", "da"} {
+		if loc := plotlyLocale(l); loc == nil || len(loc["dictionary"].(map[string]string)) != nES || len(loc["format"].(map[string]any)) == 0 {
+			t.Errorf("%s: dictionary or month names missing", l)
+		}
 	}
 	if plotlyLocale("en-GB") != nil || plotlyLocale("") != nil {
 		t.Errorf("English got a locale")

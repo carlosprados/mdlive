@@ -13,7 +13,10 @@
   var all = [];
   // calm skips the motion and lands on the step's end: the reader asked for
   // no motion, or a screenshot is being taken.
-  function calm() { return reduce.matches || document.body.classList.contains("mdlive-capture") || !!window.__mdliveCalm; }
+  // A capture lands each step at its end, unless it films the motion
+  // (__mdliveFilm, a slow-down factor: the video plays the frames faster).
+  function calm() { return reduce.matches || (document.body.classList.contains("mdlive-capture") && !window.__mdliveFilm) || !!window.__mdliveCalm; }
+  function film() { return +window.__mdliveFilm || 1; }
   function dark() { return document.body.classList.contains("quarto-dark"); }
   function el(tag, attrs, parent) {
     var e = document.createElementNS(NS, tag);
@@ -29,7 +32,7 @@
     // tempo divides every duration of the step playing: the scene's speed
     // times the step's own. CSS fades read it too.
     var tempo = 1;
-    function setTempo(st) { tempo = (play.speed || 1) * (st && st.speed || 1); fig.style.setProperty("--mdlive-tempo", tempo); }
+    function setTempo(st) { tempo = (play.speed || 1) * (st && st.speed || 1) / film(); fig.style.setProperty("--mdlive-tempo", tempo); }
     function pause(ms, run) { return wait(ms / tempo, run); }
     var say = fig.querySelector(".mdlive-scene-say"), log = fig.querySelector(".mdlive-scene-log");
     var steps = play.steps, hidden0 = play.hidden || [];
@@ -377,7 +380,7 @@
       animate: function (k, run) {
         var e = t.entries[k - 1], cmd = draw(k, true), i = 0;
         var cur = line(" ", "mdlive-terminal-cursor");
-        var sp = t.speed || 1, per = Math.min(45, 1400 / Math.max(1, e.cmd.length)) / sp;
+        var sp = (t.speed || 1) / film(), per = Math.min(45, 1400 / Math.max(1, e.cmd.length)) / sp;
         return new Promise(function (done) {
           (function type() {
             if (!run.alive()) return done();
