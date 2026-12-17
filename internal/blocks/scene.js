@@ -128,17 +128,19 @@
       zoomTo(svg, s.zoom, false);
       var layer = svg.mdliveLayer;
       while (layer.firstChild) layer.removeChild(layer.firstChild);
+      // A hidden part is only transparent and still measures: a mark on it
+      // would float over nothing.
       for (var d in s.states) {
-        var b = s.states[d] === "down" && box(svg, d);
+        var b = s.states[d] === "down" && !gone(d) && box(svg, d);
         if (b) mark(layer, svg, b.x + b.width, b.y, "✕", "ko");
       }
-      if (s.at) ring(layer, svg, box(svg, s.at));
+      if (s.at && !gone(s.at)) ring(layer, svg, box(svg, s.at));
       for (var n in s.counts) {
-        var cb = box(svg, n), cn = s.counts[n];
+        var cb = !gone(n) && box(svg, n), cn = s.counts[n];
         if (cb) pill(layer, svg, cb.x + cb.width / 2, cb.y - 16 / scale(svg), countText(cn), cn.of && cn.value >= cn.of ? "ko" : "count");
       }
       (st.badges || []).forEach(function (bd) {
-        var bb = box(svg, bd.on);
+        var bb = !gone(bd.on) && box(svg, bd.on);
         if (bb) pill(layer, svg, bb.x + bb.width / 2, bb.y + bb.height + 16 / scale(svg), bd.text, "badge");
       });
       if (!keepPackets) (st.packets || []).forEach(function (p) { rest(layer, svg, p); });
