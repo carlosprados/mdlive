@@ -7,10 +7,12 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/carlosprados/mdlive/internal/check"
+	"github.com/carlosprados/mdlive/internal/failpage"
 	"github.com/carlosprados/mdlive/internal/pdf"
 	"github.com/carlosprados/mdlive/internal/quarto"
 	"github.com/carlosprados/mdlive/internal/site"
@@ -113,12 +115,17 @@ For a screen that loops the talk, or a page that plays it.
 			} else if err := os.MkdirAll(dir, 0o755); err != nil {
 				return err
 			}
-			page, _, err := render(d, b, quarto.Send, dir, "", opt, func(w string) { fmt.Fprintln(cmd.ErrOrStderr(), "mdlive: warning:", w) })
-			if err != nil {
-				return err
-			}
 			if out == "" {
 				out = strings.TrimSuffix(d.Path, filepath.Ext(d.Path)) + ".html"
+			}
+			page, _, err := render(d, b, quarto.Send, dir, "", opt, func(w string) { fmt.Fprintln(cmd.ErrOrStderr(), "mdlive: warning:", w) })
+			if err != nil {
+				// A site's page is published as it is written: it keeps the
+				// last good build, and the failure only on the console.
+				if opt.Site == nil {
+					markFailed(cmd, d.Path, out, err)
+				}
+				return err
 			}
 			raw, err := os.ReadFile(page)
 			if err != nil {
@@ -267,4 +274,21 @@ func writeSlides(cmd *cobra.Command, out string, shots [][]byte) error {
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "%s  (%d page(s), %.1f MB)\n", p, len(shots), float64(len(raw))/1e6)
 	return nil
+}
+
+// markFailed opens the page on the failure, over the last good build below
+// it (or alone when there is none), so whoever opens it sees it at once.
+// The build still exits non-zero with the same message.
+func markFailed(cmd *cobra.Command, src, out string, err error) {
+	var page []byte
+	var good time.Time
+	if st, e := os.Stat(out); e == nil {
+		if page, e = os.ReadFile(out); e != nil {
+			return
+		}
+		good = st.ModTime()
+	}
+	if os.WriteFile(out, failpage.Mark(src, err.Error(), page, good, time.Now()), 0o644) == nil {
+		fmt.Fprintf(cmd.ErrOrStderr(), "mdlive: %s now opens on this failure\n", out)
+	}
 }

@@ -85,7 +85,7 @@ files beside the source.`,
 				}
 				return serveDir(cmd, ctx, key, listen, browser, noOpen, logf)
 			}
-			s, watch, err := serve.New(builder(src, logf), filepath.Dir(abs(src)), logf)
+			s, watch, err := serve.New(builder(src, logf), abs(src), logf)
 			if err != nil {
 				return err
 			}
@@ -237,7 +237,7 @@ func serveDir(cmd *cobra.Command, ctx context.Context, dir, listen, browser stri
 		}
 	}
 	open := func(src string) (*serve.Server, []string, error) {
-		return serve.New(builder(src, logf), filepath.Dir(src), logf)
+		return serve.New(builder(src, logf), src, logf)
 	}
 	title := func(src string) string {
 		d, err := doc.Read(src)
