@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/carlosprados/mdlive/internal/failpage"
 	"github.com/fsnotify/fsnotify"
 )
 
@@ -44,17 +45,17 @@ const ReloadScript = `<script>
   es.addEventListener("open", () => { if (lost) location.reload(); });
   // --share: where the speaker is, for a page opened with ?follow.
   es.addEventListener("follow", (e) => dispatchEvent(new CustomEvent("mdlive-follow", { detail: JSON.parse(e.data) })));
+  // A failed build: its banner (escaped by the server) over the last good
+  // page, scrolled on its own; the next good build reloads it away.
   es.addEventListener("builderror", (e) => {
     let d = document.getElementById("mdlive-error");
     if (!d) {
-      d = document.createElement("pre");
+      d = document.createElement("div");
       d.id = "mdlive-error";
-      d.style.cssText = "position:fixed;left:1rem;right:1rem;bottom:1rem;max-height:45vh;overflow:auto;z-index:9999;" +
-        "margin:0;background:#2b0d0d;color:#ffd7d7;padding:1rem;border:2px solid #e5484d;border-radius:8px;" +
-        "font:13px/1.45 ui-monospace,monospace;white-space:pre-wrap";
+      d.style.cssText = "position:fixed;left:0;right:0;top:0;max-height:70vh;overflow:auto;z-index:99999;box-shadow:0 6px 24px rgba(0,0,0,.45)";
       document.body.appendChild(d);
     }
-    d.textContent = "mdlive: the last save did not build; this is the last good page.\n\n" + JSON.parse(e.data);
+    d.innerHTML = JSON.parse(e.data);
   });
 })();
 </script>
@@ -75,6 +76,7 @@ const SourcePath = "/_mdlive/source"
 type Server struct {
 	build  Build
 	source string // the source's directory: pictures the page links
+	doc    string // the source, named with its lines on a failed build
 	logf   func(string, ...any)
 	key    string // what it serves, as SourcePath answers (see Owns)
 
@@ -98,10 +100,10 @@ func (s *Server) Share() { s.share = true }
 
 type event struct{ name, data string }
 
-// New builds once; a first build that fails is returned as an error, since
-// there is no good page to keep on screen.
-func New(build Build, source string, logf func(string, ...any)) (*Server, []string, error) {
-	s := &Server{build: build, source: source, logf: logf, clients: map[chan event]bool{}}
+// New builds doc once; a first build that fails is returned as an error,
+// since there is no good page to keep on screen.
+func New(build Build, doc string, logf func(string, ...any)) (*Server, []string, error) {
+	s := &Server{build: build, source: filepath.Dir(doc), doc: doc, logf: logf, clients: map[chan event]bool{}}
 	page, watch, err := build()
 	if err != nil {
 		return nil, nil, err
@@ -348,7 +350,13 @@ func (s *Server) Watch(ctx context.Context, dirs []string) error {
 			stamp := start.Format("15:04:05")
 			if err != nil {
 				s.logf("%s  build failed, last good page kept:\n%v", stamp, err)
-				data, _ := json.Marshal(err.Error())
+				// The same banner a failed build writes on its page, over
+				// the last good one; the next good build reloads it away.
+				good := ""
+				if st, e := os.Stat(lastPage(s)); e == nil {
+					good = st.ModTime().Format("2006-01-02 15:04:05")
+				}
+				data, _ := json.Marshal(failpage.Banner(s.doc, err.Error(), start, good))
 				s.broadcast(event{"builderror", string(data)})
 				continue
 			}
@@ -382,4 +390,11 @@ func ignored(path string) bool {
 		return true
 	}
 	return !inputs[strings.ToLower(filepath.Ext(b))]
+}
+
+// lastPage is the last good page's path.
+func lastPage(s *Server) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.page
 }

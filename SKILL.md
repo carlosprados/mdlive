@@ -38,6 +38,14 @@ its front matter is right and it shows the syntax of what it uses.
 Exit status 0 is a page written; anything else is an error on stderr, with
 the fix named. `mdlive <cmd> --help` is the full manual.
 
+A build that stops also says so in the page, so whoever opens it sees it at
+once. `build` writes the page with a red banner on top ("MDLIVE BUILD
+FAILED", the file and time, the message, and the source lines around a line
+it names), and the last good build below, said as such. With no earlier
+page, the banner is the whole page. `serve` shows the same banner over the
+last good page. The next good build removes it. A `--site` page keeps the
+last good build, untouched, because it is published as written.
+
 ## The source
 
 Plain Markdown with an optional front matter:
