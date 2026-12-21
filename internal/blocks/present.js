@@ -14,6 +14,7 @@
   var lastAt = -1, lastStep = -1;
   var main, slides = [], at = 0, step = 0, on = false, full = false, leaving = false, ui, button, moreMark, lessMark;
   var speaker = null; // the speaker's window, once S opened it
+  var jotsRead = false; // the notes jotted earlier in this talk, read from serve
   var blank = null, typed = "", typedAt = 0, laser = false, bar, veil, dot, jump, trail, trace = [], tracing = false;
   var ov = null, ovAt = 0, help = null;
   var ink = null, drawing = false, strokes = {}, pen = null; // D: drawing on the slide
@@ -57,7 +58,7 @@
       }
     });
     slides.forEach(steps);
-    slides.forEach(function (s) { s.notes = notesOf(s); s.text = textOf(s); });
+    slides.forEach(function (s) { s.notes = notesOf(s); s.text = textOf(s); s.jots = []; });
   }
 
   // steps numbers what a slide reveals click by click: what follows a pause
@@ -499,6 +500,7 @@
     if (fresh) { w.document.open(); w.document.write(speakerPage()); w.document.close(); }
     w.focus();
     tell();
+    readJots();
   }
   function share() {
     if (!leading || !window.__mdliveServed) return;
@@ -512,6 +514,7 @@
     var s = slides[at], nx = slides[at + 1], cs = getComputedStyle(document.body);
     speaker.postMessage({ mdlive: "slide", on: on, i: at + 1, n: slides.length, step: step, steps: s.steps, duration: cfg.duration || 0,
       title: s.title, notes: s.notes, next: nx ? nx.title : "", nextText: nx ? nx.text : "",
+      jots: s.jots, canJot: !!window.__mdliveServed,
       colors: { bg: cs.backgroundColor, fg: cs.color,
         brand: cs.getPropertyValue("--mdlive-brand").trim(), muted: cs.getPropertyValue("--mdlive-muted").trim() } }, "*");
   }
@@ -523,10 +526,57 @@
     // Nothing else of that window may be read: from disk, a reload makes it
     // another origin's.
     if (d.mdlive === "hello" && e.source) {
-      if (speaker !== e.source) { speaker = e.source; tell(); }
+      if (speaker !== e.source) { speaker = e.source; tell(); readJots(); }
+    } else if (d.mdlive === "jot" && e.source === speaker && typeof d.text === "string") {
+      jot(d.text);
     } else if (d.mdlive === "key" && e.source === speaker && typeof d.key === "string") {
       if (d.key !== "f" && d.key !== "F" && d.key !== "s" && d.key !== "S") act(d.key);
     }
+  }
+  // bareTitle is a slide's title as its source writes it: without the
+  // number Quarto puts before a numbered section's, so that mdlive notes
+  // finds the slide in the source by it.
+  function bareTitle(s) {
+    var el = s.kind === "cover" ? s.show[0] : s.kind === "slide" ? s.body[0] : null;
+    var h = el && el.querySelector("h1, h2");
+    if (!h) return s.title;
+    var c = h.cloneNode(true);
+    c.querySelectorAll(".header-section-number, .anchorjs-link").forEach(function (x) { x.remove(); });
+    return c.textContent.trim();
+  }
+  // jot keeps a note the speaker wrote on this slide: serve writes it beside
+  // the source (see talknotes), never into it, so the room's screen does
+  // not reload. From disk there is nowhere to write it.
+  function jot(text) {
+    text = text.trim();
+    if (!text) return;
+    var s = slides[at], i = at;
+    function answer(ok) { if (speaker && !speaker.closed) speaker.postMessage({ mdlive: "jotted", ok: ok, text: text }, "*"); }
+    if (!window.__mdliveServed) { answer(false); return; }
+    fetch("_mdlive/notes", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slide: i + 1, title: bareTitle(s), step: step, text: text }) }).then(function (r) {
+      if (!r.ok) { answer(false); return; }
+      s.jots.push(text);
+      answer(true);
+      if (at === i) tell();
+    }, function () { answer(false); });
+  }
+  // readJots puts the notes kept in this talk back on their slides, after
+  // serve reloaded the page: by number, or by title if the slides moved.
+  function readJots() {
+    if (jotsRead || !window.__mdliveServed) return;
+    jotsRead = true;
+    fetch("_mdlive/notes").then(function (r) { return r.status === 200 ? r.json() : []; }).then(function (list) {
+      list.forEach(function (n) {
+        var i = n.slide - 1;
+        if (!slides[i] || bareTitle(slides[i]) !== n.title) {
+          i = -1;
+          slides.forEach(function (s, k) { if (i < 0 && bareTitle(s) === n.title) i = k; });
+        }
+        if (i >= 0) slides[i].jots.push(n.text);
+      });
+      tell();
+    }, function () { jotsRead = false; });
   }
   function speakerPage() {
     var W = JSON.stringify(cfg.words);
@@ -542,9 +592,14 @@
       'main{padding:1rem 1.4rem;overflow:auto}h1{font-size:1.2rem;color:var(--muted);font-weight:500;margin:0 0 .6rem}' +
       '#notes{font-size:1.5rem}#notes p{margin:0 0 .7em}#notes.none{color:var(--muted);font-style:italic;font-size:1.1rem}' +
       'footer{padding:.8rem 1.4rem;border-top:1px solid var(--muted);color:var(--muted)}#next b{color:var(--fg)}' +
+      '#jots{margin:1rem 0 0;padding:.6rem 0 0 1.2rem;border-top:1px dashed var(--muted);font-size:1.1rem}#jots:empty{display:none}#jots li{margin:.2em 0}' +
+      '#jotbox{display:flex;gap:.6rem;align-items:flex-start;margin-top:.8rem}#jot{flex:1;font:inherit;font-size:1.05rem;color:var(--fg);background:transparent;' +
+      'border:1px solid var(--muted);border-radius:.3rem;padding:.35rem .5rem;resize:vertical;min-height:2.4em}#jot:focus{outline:2px solid var(--brand);border-color:var(--brand)}' +
+      '#jotsay{color:var(--muted);font-size:.85rem;min-width:9rem}#jotsay.bad{color:#e5534b}' +
       '</style></head><body id="mdlive-speaker"><header><span id="count">–</span><span id="step"></span>' +
       '<span id="timer">0:00</span><span id="pace"></span><button id="reset" type="button"></button><span id="clock"></span></header>' +
-      '<main><h1 id="title"></h1><div id="notes"></div></main><footer id="next"></footer><script>(' + speakerScript + ')(' + W + ');<\/script></body></html>';
+      '<main><h1 id="title"></h1><div id="notes"></div><ul id="jots"></ul>' +
+      '<div id="jotbox"><textarea id="jot" rows="2"></textarea><span id="jotsay"></span></div></main><footer id="next"></footer><script>(' + speakerScript + ')(' + W + ');<\/script></body></html>';
   }
   // Runs in the speaker's window, not here: it shares nothing but messages.
   function speakerScript(W) {
@@ -577,7 +632,14 @@
     }
     addEventListener("message", function (e) {
       var d = e.data;
+      if (d && d.mdlive === "jotted" && e.source === opener) {
+        $("jotsay").className = d.ok ? "" : "bad";
+        $("jotsay").textContent = d.ok ? W.jotted : W.jotFail;
+        if (!d.ok && !$("jot").value) $("jot").value = d.text; // not lost: try again
+        return;
+      }
       if (!d || d.mdlive !== "slide" || e.source !== opener) return;
+      if (!last || last.i !== d.i) $("jotsay").textContent = ""; // "kept" was the last slide's
       last = d;
       var r = document.documentElement.style;
       ["bg", "fg", "muted", "brand"].forEach(function (k) { if (d.colors[k]) r.setProperty("--" + k, d.colors[k]); });
@@ -592,11 +654,31 @@
       $("title").textContent = d.title;
       if (d.notes) { $("notes").className = ""; $("notes").innerHTML = d.notes; }
       else { $("notes").className = "none"; $("notes").textContent = W.none; }
+      $("jots").innerHTML = (d.jots || []).map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("");
+      $("jot").disabled = !d.canJot;
+      $("jot").placeholder = d.canJot ? W.jot : W.jotOff;
       $("next").innerHTML = d.next || d.nextText ? W.next + ": <b>" + esc(d.next) + "</b> " + esc(d.nextText) : W.last;
       tick();
     });
+    // The note box takes the keys while it has the focus: an F typed in a
+    // note must not fill the screen. Enter keeps the note and, like Esc,
+    // gives the keys back to the slides; Shift+Enter is a new line.
+    $("jot").addEventListener("keydown", function (e) {
+      e.stopPropagation();
+      if (e.key === "Escape") { e.preventDefault(); $("jot").blur(); return; }
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        var t = $("jot").value.trim();
+        if (!t || !opener || opener.closed) return;
+        $("jot").value = "";
+        $("jot").blur();
+        $("jotsay").className = ""; $("jotsay").textContent = "…";
+        opener.postMessage({ mdlive: "jot", text: t }, "*");
+      }
+    });
     addEventListener("keydown", function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey || !opener || opener.closed) return;
+      if ((e.key === "a" || e.key === "A") && !$("jot").disabled) { e.preventDefault(); $("jot").focus(); return; }
       e.preventDefault();
       opener.postMessage({ mdlive: "key", key: e.key }, "*");
     });

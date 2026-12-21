@@ -374,6 +374,24 @@ code whose lines light up group by group, one click each (reveal's syntax)
   With `duration:` it also says whether you run behind or ahead of the time
   this slide should start at (its share of the talk), red or green past half
   a minute, and the timer turns red past the end.
+- **Notes jotted during the talk:** under `mdlive serve`, the speaker's
+  window has a box under the notes. **A** (or a click) opens it, **Enter**
+  keeps the note on this slide and hands the keys back to the slides,
+  **Shift+Enter** is a new line, **Esc** leaves it. A note goes to
+  `charla.talknotes.jsonl` beside `charla.md`, never into the source, so the
+  room's screen does not reload; it shows under the slide's notes, after a
+  reload too. After the talk, move them into each slide's `::: notes`:
+
+  ```sh
+  mdlive notes charla.md           # where each note would go; writes nothing
+  mdlive notes charla.md --write   # into charla.md; the notes file is kept as
+                                   # charla.talknotes.merged-<time>.jsonl
+  ```
+
+  A note goes to the slide titled as when it was jotted; a slide renamed
+  since, or two slides with that title and neither at its number, stops it,
+  naming the fix. From the `.html` on disk the box is off: there is nowhere to
+  write.
 - A slide's background, reveal's syntax on its heading:
   `## Title {background-color="#0b3d91"}` (its words turn white or near
   black, whichever reads) or `{background-image="photo.jpg"
