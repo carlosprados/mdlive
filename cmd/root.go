@@ -62,7 +62,7 @@ fonts.office, and ignores the keys only mdbrand uses.`,
 	c.PersistentFlags().StringVar(&g.brandsDir, "brands-dir", "", "directory holding brand bundles (env MDLIVE_BRANDS_DIR; default: mdlive's, else mdbrand's configuration)")
 	c.PersistentFlags().StringVar(&g.brand, "brand", "", "brand bundle, or none; overrides the front matter")
 	c.PersistentFlags().StringVar(&g.theme, "theme", "", "site theme folder: theme.yaml colours, site.css, header.html, footer.html (see the skill)")
-	c.AddCommand(buildCmd(), serveCmd(), siteCmd(), exampleCmd(), doctorCmd(), skillCmd())
+	c.AddCommand(buildCmd(), serveCmd(), siteCmd(), exampleCmd(), doctorCmd(), skillCmd(), notesCmd())
 	return c
 }
 

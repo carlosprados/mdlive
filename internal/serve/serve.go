@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/carlosprados/mdlive/internal/failpage"
+	"github.com/carlosprados/mdlive/internal/talknotes"
 	"github.com/fsnotify/fsnotify"
 )
 
@@ -71,6 +72,10 @@ const FollowPath = "/_mdlive/follow"
 // SourcePath answers, to this machine only, what a server serves: a second
 // serve of the same file finds the first on its port and opens it.
 const SourcePath = "/_mdlive/source"
+
+// NotesPath is where the speaker's window keeps what is jotted during the
+// talk, beside the source (see talknotes), and reads it back after a reload.
+const NotesPath = "/_mdlive/notes"
 
 // Server holds the current page and the browsers listening for changes.
 type Server struct {
@@ -147,6 +152,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.lead(w, r)
 		return
 	}
+	if r.URL.Path == NotesPath {
+		s.notes(w, r)
+		return
+	}
 	if r.URL.Path == SourcePath {
 		if !local(r) || s.key == "" {
 			http.NotFound(w, r)
@@ -197,6 +206,45 @@ func (s *Server) lead(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// notes keeps a note jotted on a slide, or lists those kept. Only this
+// machine: a note is written to disk beside the source.
+func (s *Server) notes(w http.ResponseWriter, r *http.Request) {
+	if !local(r) || s.doc == "" {
+		http.NotFound(w, r)
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		ns, err := talknotes.Read(s.doc)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if ns == nil {
+			ns = []talknotes.Note{}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(ns)
+	case http.MethodPost:
+		var n talknotes.Note
+		if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&n); err != nil || n.Slide < 1 || strings.TrimSpace(n.Text) == "" {
+			http.Error(w, "bad note", http.StatusBadRequest)
+			return
+		}
+		n.At = time.Now().Truncate(time.Second)
+		if err := talknotes.Append(s.doc, n); err != nil {
+			s.logf("note: %v", err)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		s.logf("%s  noted on slide %d: %s", n.At.Format("15:04:05"), n.Slide, talknotes.Path(s.doc))
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	}
+}
+
 func local(r *http.Request) bool {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -236,7 +284,7 @@ func Files(page, source string) http.Handler {
 			// Browsers ask for it on their own; a 404 is a console error.
 			w.WriteHeader(http.StatusNoContent)
 			return
-		case EventsPath, FollowPath:
+		case EventsPath, FollowPath, NotesPath:
 			// No server events here (the browser check serves this way):
 			// 204 tells EventSource to stop, and the slides that nobody
 			// follows, without an error to log.
