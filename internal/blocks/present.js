@@ -355,11 +355,17 @@
     // On a colour the words take white or near black, whichever reads
     // more: a colour is measured, so the text never sinks into it. On a
     // picture they keep the theme's (the check warns, see check.go).
-    var fg = color && !img ? ink(color) : "";
+    var fg = color && !img ? inkOn(color) : "";
     main.classList.toggle("mdlive-bg-ink", !!fg);
     st.setProperty("--mdlive-bg-fg", fg);
+    // The count floats over the slide, outside it: on a ground of the
+    // slide's own it takes the slide's words' colour, or it sinks.
+    if (ui) ui.style.color = fg;
   }
-  function ink(color) {
+  // inkOn, not ink: ink is the drawing canvas (D), and a var of that name
+  // replaced the function once start() ran, so a slide with a
+  // background colour threw and the talk stopped on it.
+  function inkOn(color) {
     var probe = document.createElement("i");
     probe.style.color = color;
     document.body.appendChild(probe);
