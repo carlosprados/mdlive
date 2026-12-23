@@ -61,4 +61,8 @@ func TestGoogleURLAsksForTheWeightsOnly(t *testing.T) {
 	if got := googleURL(Face{Family: "Inter", Weights: []int{600, 400}, Italic: true}); got != "https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;1,400;1,600&display=swap" {
 		t.Error(got)
 	}
+	// A family of one weight is asked for whole: Bebas Neue refuses wght@500.
+	if got := googleURL(Face{Family: "Bebas Neue"}); got != "https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" {
+		t.Error(got)
+	}
 }

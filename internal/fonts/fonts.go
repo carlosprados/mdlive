@@ -47,6 +47,15 @@ func CSS(faces []Face) (string, error) {
 	var b strings.Builder
 	for _, f := range faces {
 		css, err := fetchCached(cache, googleURL(f), ".css")
+		one := false
+		if err != nil && len(f.Weights) > 0 {
+			// A family of one weight (Bebas Neue is 400 only) refuses any
+			// other: its one face, then, declared for every weight, so the
+			// browser sets the headings in it instead of a faked bold.
+			if c, e := fetchCached(cache, googleURL(Face{Family: f.Family}), ".css"); e == nil {
+				css, err, one = c, nil, true
+			}
+		}
 		if err != nil {
 			return "", fmt.Errorf("font %s: %w", f.Family, err)
 		}
@@ -58,6 +67,9 @@ func CSS(faces []Face) (string, error) {
 			return "", fmt.Errorf("font %s: Google Fonts has no %s subset of it", f.Family, strings.Join(Subsets, " or "))
 		}
 		for _, r := range merge(rules) {
+			if one {
+				r.weight = "100 900"
+			}
 			woff, err := fetchCached(cache, r.src, ".woff2")
 			if err != nil {
 				return "", fmt.Errorf("font %s: %w", f.Family, err)
@@ -84,6 +96,9 @@ func googleURL(f Face) string {
 	}
 	for _, w := range ws {
 		axes = append(axes, fmt.Sprint(w))
+	}
+	if len(axes) == 0 {
+		return "https://fonts.googleapis.com/css2?family=" + url.QueryEscape(f.Family) + "&display=swap"
 	}
 	return "https://fonts.googleapis.com/css2?family=" + url.QueryEscape(f.Family) + ":wght@" + strings.Join(axes, ";") + "&display=swap"
 }

@@ -15,6 +15,7 @@
   var main, slides = [], at = 0, step = 0, on = false, full = false, leaving = false, ui, button, moreMark, lessMark;
   var speaker = null; // the speaker's window, once S opened it
   var jotsRead = false; // the notes jotted earlier in this talk, read from serve
+  var turned = false; // presenting because the phone was turned on its side
   var blank = null, typed = "", typedAt = 0, laser = false, bar, veil, dot, jump, trail, trace = [], tracing = false;
   var ov = null, ovAt = 0, help = null;
   var ink = null, drawing = false, strokes = {}, pen = null; // D: drawing on the slide
@@ -356,6 +357,24 @@
     // more: a colour is measured, so the text never sinks into it. On a
     // picture they keep the theme's (the check warns, see check.go).
     var fg = color && !img ? inkOn(color) : "";
+    // The brand's art (slides.art) on the title and section slides, bled
+    // to the right edge as mdbrand's decks have it; a slide's own picture
+    // wins. The words keep the rest: at most 45% of the slide goes to it.
+    // In the light theme the slide takes the brand's dark, the ground the
+    // art was made to fade into.
+    var art = document.getElementById("mdlive-art");
+    var withArt = !!(art && s && (s.kind === "first" || s.kind === "cover") && !img);
+    main.classList.toggle("mdlive-art", withArt);
+    if (withArt) {
+      st.setProperty("--mdlive-art", 'url("' + art.getAttribute("data-background-image").replace(/"/g, "%22") + '")');
+      st.setProperty("--mdlive-art-w", Math.round(Math.min(H * (+art.getAttribute("data-aspect") || 0.5), W * 0.45)) + "px");
+      var g = art.getAttribute("data-ground");
+      if (g && !color && !document.body.classList.contains("quarto-dark")) {
+        main.classList.add("mdlive-bg");
+        st.setProperty("--mdlive-bg-color", g);
+        fg = inkOn(g);
+      }
+    }
     main.classList.toggle("mdlive-bg-ink", !!fg);
     st.setProperty("--mdlive-bg-fg", fg);
     // The count floats over the slide, outside it: on a ground of the
@@ -461,6 +480,7 @@
   function exit() {
     if (!on) return;
     on = false;
+    turned = false;
     var back = slides[at].body[0];
     document.body.classList.remove("mdlive-present");
     document.querySelectorAll(".mdlive-on, .mdlive-later, .mdlive-past, .mdlive-now").forEach(function (el) { el.classList.remove("mdlive-on", "mdlive-later", "mdlive-past", "mdlive-now"); });
@@ -916,7 +936,7 @@
         var sw = document.querySelector(".quarto-color-scheme-toggle");
         if (!sw) return false;
         sw.click();
-        setTimeout(tell, 50); // the speaker's window follows the theme
+        setTimeout(function () { backdrop(); tell(); }, 50); // the art's ground and the speaker's window follow the theme
         return true;
     }
     return false;
@@ -945,6 +965,11 @@
       t0 = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
     }, { passive: true });
     addEventListener("touchend", function (e) {
+      // Turned on its side, a phone shows the slides in the window; full
+      // screen asks for a touch, so the first one on the slides fills it.
+      if (on && turned && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().then(function () { full = true; }, function () {});
+      }
       if (!t0 || !on) return;
       var dx = e.changedTouches[0].clientX - t0.x, dy = e.changedTouches[0].clientY - t0.y, dt = Date.now() - t0.t;
       t0 = null;
@@ -952,6 +977,35 @@
       if (blank) { setBlank(null); return; }
       if (dx < 0) next(); else prev();
     }, { passive: true });
+  }
+
+  // sideways: a phone or tablet turned on its side presents a talk, from
+  // the slide being read; turned upright again, back to the page. Only a
+  // talk (style: slides): a report turned to read a wide table stays a page.
+  function sideways() {
+    if (!cfg.deck || !window.matchMedia) return;
+    var side = matchMedia("(orientation: landscape) and (pointer: coarse)");
+    function change() {
+      if (side.matches && !on) { enter(reading()); turned = true; }
+      else if (!side.matches && on && turned) exit();
+    }
+    if (side.addEventListener) side.addEventListener("change", change); else side.addListener(change);
+    // Opened already on its side, and not on a slide by its address.
+    if (side.matches && !/^#slide-\d+$/.test(location.hash)) {
+      (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () {
+        requestAnimationFrame(function () { if (!on) change(); });
+      });
+    }
+  }
+  // reading is the slide whose start is the last above a third of the
+  // window: the one the reader is on.
+  function reading() {
+    var k = 0;
+    slides.forEach(function (s, i) {
+      var el = s.kind === "cover" ? s.show[0] : s.body[0];
+      if (el && el.getBoundingClientRect().top <= innerHeight / 3) k = i;
+    });
+    return k;
   }
 
   function start() {
@@ -1035,6 +1089,7 @@
     close.addEventListener("click", function () { exit(); });
     document.body.appendChild(close);
     swipe();
+    sideways();
     addEventListener("keydown", key);
     addEventListener("resize", function () { if (on) { fit(); paint(); } });
     addEventListener("message", heard);
@@ -1221,6 +1276,13 @@ body.mdlive-present main.mdlive-bg-ink, body.mdlive-present main.mdlive-bg-ink :
   color: var(--mdlive-bg-fg) !important;
 }
 body.mdlive-present main.mdlive-bg-ink :is(h1, h2) { border-color: var(--mdlive-bg-fg) !important; }
+/* The brand's art on the title and section slides (backdrop in the script). */
+body.mdlive-present main.mdlive-art { padding-right: calc(var(--mdlive-art-w) + 40px); }
+body.mdlive-present main.mdlive-art::after {
+  content: ""; position: absolute; top: 0; right: 0; height: 720px; width: var(--mdlive-art-w);
+  z-index: -1; pointer-events: none;
+  background: var(--mdlive-art) right center / cover no-repeat;
+}
 /* reveal's fragments, on a slide only: the page shows every one plainly. */
 :root { --mdlive-hl-red: #c62828; --mdlive-hl-green: #1b7f3b; --mdlive-hl-blue: #0b5cad; }
 body.quarto-dark { --mdlive-hl-red: #ff7b72; --mdlive-hl-green: #7ee787; --mdlive-hl-blue: #79c0ff; }

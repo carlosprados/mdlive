@@ -101,7 +101,11 @@ func Render(o Options) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(o.Work, "before-body.html"), []byte(o.BeforeBody+logoTag), 0o644); err != nil {
+	artTag, err := artHTML(o.Brand.Art, o.Brand.Ground)
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(o.Work, "before-body.html"), []byte(o.BeforeBody+logoTag+artTag), 0o644); err != nil {
 		return "", err
 	}
 	if o.AfterBody != "" {
