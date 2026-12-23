@@ -41,6 +41,9 @@ type Brand struct {
 	Ground string
 	// DarkLogo is slides.logo, absolute: the mark made for Ground.
 	DarkLogo string
+	// Art is slides.art, absolute: the picture mdbrand bleeds to the right
+	// edge of the title and section slides, and the slides here too.
+	Art string
 	// OwnLight and OwnDark are a site theme's colours (package sitetheme),
 	// never the bundle's: a bundle is mdbrand's and has no such key.
 	OwnLight, OwnDark theme.Own
@@ -79,6 +82,7 @@ type file struct {
 	Slides struct {
 		Background string `yaml:"background"`
 		Logo       string `yaml:"logo"`
+		Art        string `yaml:"art"`
 	} `yaml:"slides"`
 	Fonts struct {
 		Office struct {
@@ -183,7 +187,7 @@ func parse(raw []byte, bdir string) (Brand, error) {
 	for _, l := range []struct {
 		dst      *string
 		key, rel string
-	}{{&b.Logo, "logo", f.Logo}, {&b.DarkLogo, "slides.logo", f.Slides.Logo}} {
+	}{{&b.Logo, "logo", f.Logo}, {&b.DarkLogo, "slides.logo", f.Slides.Logo}, {&b.Art, "slides.art", f.Slides.Art}} {
 		if l.rel == "" {
 			continue
 		}

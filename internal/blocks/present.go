@@ -34,7 +34,7 @@ func PresentScript(lang string, deck bool, duration float64, pause Pause) string
 		"jotted": "Kept", "jotFail": "Not kept: is serve running?",
 		"help": [][2]string{
 			{"P", "Present in the window"}, {"F", "Full screen"},
-			{"→ Space PgDn", "Next"}, {"← PgUp", "Back"}, {"Swipe ← →", "Next, back (touch)"}, {"Home End", "First, last slide"},
+			{"→ Space PgDn", "Next"}, {"← PgUp", "Back"}, {"Swipe ← →", "Next, back (touch)"}, {"Turn sideways", "Present a talk (phone, tablet)"}, {"Home End", "First, last slide"},
 			{"12 Enter", "Go to slide 12"}, {"O", "All slides"}, {"S", "Speaker's notes"}, {"A", "Jot a note (speaker's window, under serve)"},
 			{"B", "Pause on a moving scene"}, {"W", "Black screen"}, {"L", "Laser pointer"}, {"D", "Draw on the slide"}, {"C", "Wipe the drawing"}, {"T", "Light or dark"},
 			{"?", "These keys"}, {"Esc", "Back to the page"},
@@ -51,7 +51,7 @@ func PresentScript(lang string, deck bool, duration float64, pause Pause) string
 			"jotted": "Guardada", "jotFail": "No guardada: ¿sigue serve en marcha?",
 			"help": [][2]string{
 				{"P", "Presentar en la ventana"}, {"F", "Pantalla completa"},
-				{"→ Espacio AvPág", "Siguiente"}, {"← RePág", "Anterior"}, {"Deslizar ← →", "Siguiente, anterior (táctil)"}, {"Inicio Fin", "Primera, última"},
+				{"→ Espacio AvPág", "Siguiente"}, {"← RePág", "Anterior"}, {"Deslizar ← →", "Siguiente, anterior (táctil)"}, {"Girar en horizontal", "Presentar una charla (móvil, tableta)"}, {"Inicio Fin", "Primera, última"},
 				{"12 Intro", "Ir a la diapositiva 12"}, {"O", "Todas las diapositivas"}, {"S", "Notas del ponente"}, {"A", "Apuntar una nota (ventana del ponente, con serve)"},
 				{"B", "Pausa con una escena animada"}, {"W", "Pantalla en negro"}, {"L", "Puntero láser"}, {"D", "Dibujar en la diapositiva"}, {"C", "Borrar el dibujo"}, {"T", "Tema claro u oscuro"},
 				{"?", "Estas teclas"}, {"Esc", "Volver a la página"},

@@ -85,6 +85,16 @@ Texto, listas, tablas Markdown, imágenes relativas al fichero, código.
   (12:1 or more from white), with `slides.logo` as the logo there; else
   #15181B. Every colour is derived against it and the check measures both
   themes, so a brand's dark needs no other setting.
+- The brand's `slides.art` (mdbrand's key: the picture its decks bleed to
+  the right edge of the title and section slides) does the same on the
+  slides here: full height on the right, at most 45% of the slide, the
+  words beside it. In the light theme those slides keep the brand's
+  `slides.background`, the dark the art was made to fade into. The page as
+  read does not show it. An opaque PNG (mdbrand takes no JPEG) goes in as
+  JPEG; a PDF art is mdbrand's alone and stays out. A photo's credit goes
+  inside the picture, so it travels with it.
+- A display face of one weight (Bebas Neue) is fetched whole and set for
+  every weight, so headings are never a faked bold.
 - A page published on a site says what it is to search engines and link
   previews (LinkedIn, Slack, X) from top-level keys, which mdbrand reads as
   pandoc metadata and ignores:
@@ -281,7 +291,11 @@ space, PageDown or a clicker step, **T** switches the theme, **S** opens the
 speaker's notes, **Esc** returns to the page. On a tablet a finger swiped
 left or right steps (not over a 3D scene, a chart or a box that scrolls
 sideways, which keep their drag) and a ✕ in the corner returns to the
-page. On a slide: **B** or **.**
+page. In a talk (`style: slides`), a phone or tablet turned on its side
+presents, from the slide being read, and upright again is the page; the
+first touch on the slides fills the screen (Android; an iPhone has no
+full screen for a page). A page that is not a talk stays a page when
+turned, to read a wide table. On a slide: **B** or **.**
 pauses on a slow animated scene in the brand's colours, the time and day
 at the centre in the page's language and the logo in the corner (a
 different scene each time, fading to another every few minutes; still for

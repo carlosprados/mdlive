@@ -15,3 +15,7 @@ Párrafo B.
 . . .
 
 Párrafo C.
+
+## Sobre un fondo de color {background-color="#0b3d91"}
+
+Las palabras toman blanco o casi negro, el que lee.
